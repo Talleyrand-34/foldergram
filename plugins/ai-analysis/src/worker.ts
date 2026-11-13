@@ -1093,7 +1093,7 @@ function reviewRateLimitSuspect(): void {
 
   // The plan is not being spent any slower than before. Somebody else is
   // filling it, and our pace is not what filled it.
-  if (attribution === 'theirs') {
+  if (attribution === 'theirs' && drainNow !== null) {
     const restored = Math.min(maxParallelAnalyses(), suspect.workersAt429);
     rateLimitWorkers = restored;
     lastRateLimitRecovery = Date.now();
