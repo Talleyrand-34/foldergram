@@ -26,6 +26,7 @@ import {
   UpstreamUnavailableError,
 } from "./lib/litellm-client.js";
 import { canonicalizePost, type VerifiedDecision } from "./canonicalize.js";
+import { buildContextPrompt, type AnalysisContext } from "./context.js";
 import { extractAudio, extractFramesAtPositions, probeVideo } from "./lib/ffmpeg.js";
 import { readAiConfig } from "./configStore.js";
 import {
@@ -36,6 +37,8 @@ import {
   getExistingLanguagesForCanonicalization,
   recomputeFolderRollup,
   recordAnalysisEvent,
+  recordAnalysisRun,
+  resolveAnalysisContext,
   saveAnalysis,
   updateCaptionIfNull,
 } from "./storage.js";
@@ -76,6 +79,8 @@ export async function analyzeVideo(asset: IndexedVideoAsset): Promise<AnalysisRe
   };
   let detectedLanguage: string | null = null;
   let domainsCount: number | null = null;
+  /** The transcript of this run. It is kept with the run, so it lives here. */
+  let transcript = "";
   let model = config.stages.vision.model || config.providers[0]?.defaultModel || "";
   /**
    * The provider the vision stage spends from. The usage limits are per
@@ -99,6 +104,48 @@ export async function analyzeVideo(asset: IndexedVideoAsset): Promise<AnalysisRe
   const outcome = {
     value: "failed" as "completed" | "failed" | "skipped",
     errorKind: null as string | null
+  };
+
+  // The context of this run: the taxonomy that exists, the folders, and
+  // what has been analysed before. When a pass has named a context, that is
+  // the one, so every post of the pass is analysed with the same knowledge.
+  const { context, snapshotId, contentHash } = await resolveAnalysisContext();
+
+  // The configuration this run used, kept with the run: the model, the
+  // parameters of the pipeline and the stages that ran.
+  const parameters = {
+    pipeline: config.pipeline,
+    stages: {
+      vision: {
+        providerId: config.stages.vision.providerId,
+        model: config.stages.vision.model,
+        maxTokens: config.stages.vision.maxTokens,
+        timeoutMs: config.stages.vision.timeoutMs,
+        jsonMode: config.stages.vision.jsonMode
+      },
+      audio: {
+        providerId: config.stages.audio.providerId,
+        model: config.stages.audio.model,
+        timeoutMs: config.stages.audio.timeoutMs
+      },
+      canonicalizer: {
+        enabled: config.stages.canonicalizer.enabled,
+        verify: config.stages.canonicalizer.verify
+      },
+      embed: {
+        providerId: config.stages.embed.providerId,
+        model: config.stages.embed.model,
+        enabled: config.stages.embed.enabled
+      }
+    },
+    context: {
+      snapshotId,
+      contentHash,
+      domainCount: context.domains.length,
+      languageCount: context.languages.length,
+      folderCount: context.folders.length,
+      analysedCount: context.analysedCount
+    }
   };
 
   try {
@@ -146,7 +193,6 @@ export async function analyzeVideo(asset: IndexedVideoAsset): Promise<AnalysisRe
     }
 
     // ----- audio extraction + whisper transcription -----
-    let transcript = "";
     if (info.hasAudio && pipeline.extractAudio) {
       // The extraction is timed too: pulling the audio out of the video is
       // a real cost, and a stage that is not measured is a cost nobody sees.
@@ -176,7 +222,13 @@ export async function analyzeVideo(asset: IndexedVideoAsset): Promise<AnalysisRe
     const positions = pipeline.framePositions
       .map((position) => `${Math.round(position * 100)}%`)
       .join(", ");
+    const contextText = buildContextPrompt(context, { folderId: asset.folderId });
     const prompt = `You are a video librarian. You have ${pipeline.frameCount} frames (${positions} of a <1 minute video) AND an audio transcript. Produce STRICT JSON.
+
+CONTEXT (what is already known about this library):
+"""
+${contextText}
+"""
 
 Audio transcript (may be empty if no speech):
 """
@@ -262,6 +314,27 @@ Return ONLY the JSON object. No prose, no markdown.`;
       });
       outcome.errorKind = upstreamKind ?? "llm_request_failed";
       if (upstreamKind) throw e;
+      await recordAnalysisRun({
+        imageId: asset.imageId,
+        folderId: asset.folderId,
+        providerId: visionProviderId,
+        model,
+        status: "failed",
+        parameters,
+        contextId: snapshotId,
+        contextHash: contentHash,
+        summary: null,
+        domains: null,
+        tags: null,
+        language: detectedLanguage,
+        sentiment: null,
+        transcript: transcript || null,
+        durationMs: Date.now() - totalStart,
+        inputTokens: 0,
+        outputTokens: 0,
+        errorKind: upstreamKind ?? "llm_request_failed",
+        errorMessage: e instanceof Error ? e.message.slice(0, 500) : String(e).slice(0, 500)
+      });
       return {
         imageId: asset.imageId,
         status: "failed",
@@ -301,6 +374,27 @@ Return ONLY the JSON object. No prose, no markdown.`;
         errorMessage: llmResult.content.slice(0, 500),
       });
       outcome.errorKind = "llm_json_parse_failed";
+      await recordAnalysisRun({
+        imageId: asset.imageId,
+        folderId: asset.folderId,
+        providerId: visionProviderId,
+        model,
+        status: "failed",
+        parameters,
+        contextId: snapshotId,
+        contextHash: contentHash,
+        summary: null,
+        domains: null,
+        tags: null,
+        language: detectedLanguage,
+        sentiment: null,
+        transcript: transcript || null,
+        durationMs: Date.now() - totalStart,
+        inputTokens,
+        outputTokens,
+        errorKind: "llm_json_parse_failed",
+        errorMessage: llmResult.content.slice(0, 500)
+      });
       return {
         imageId: asset.imageId,
         status: "failed",
@@ -326,9 +420,20 @@ Return ONLY the JSON object. No prose, no markdown.`;
     let canonicalDecisions: VerifiedDecision[] | null = null;
     if (config.stages.canonicalizer.enabled && config.stages.canonicalizer.url) {
       try {
+        // The canonicalizer works with the same context as the analysis: the
+        // taxonomy of that moment, not the one of today.
         const [existingDomains, existingLanguages] = await Promise.all([
-          getExistingDomainsForCanonicalization(),
-          getExistingLanguagesForCanonicalization(),
+          context.domains.length > 0
+            ? Promise.resolve(
+                context.domains.map((domain) => ({
+                  name: domain.name,
+                  videoCount: domain.videoCount
+                }))
+              )
+            : getExistingDomainsForCanonicalization(),
+          context.languages.length > 0
+            ? Promise.resolve(context.languages)
+            : getExistingLanguagesForCanonicalization()
         ]);
         const result = await canonicalizePost({
           imageId: asset.imageId,
@@ -426,6 +531,33 @@ Return ONLY the JSON object. No prose, no markdown.`;
       errorMessage: null,
     });
 
+    // The analysis is kept: what it was, with which model, with which
+    // parameters and with which context. The next analysis of this post is
+    // added to the same history.
+    await recordAnalysisRun({
+      imageId: asset.imageId,
+      folderId: asset.folderId,
+      providerId: visionProviderId,
+      model,
+      status: "ok",
+      parameters,
+      contextId: snapshotId,
+      contextHash: contentHash,
+      summary: parsed.summary,
+      summaryEn: parsed.summary_en?.trim() || null,
+      summaryEs: parsed.summary_es?.trim() || null,
+      domains: canonicalDomains,
+      tags: parsed.tags.map((t) => t.toLowerCase()),
+      language: canonicalLanguage,
+      sentiment: parsed.sentiment,
+      transcript: transcript || null,
+      durationMs: Date.now() - totalStart,
+      inputTokens,
+      outputTokens,
+      errorKind: null,
+      errorMessage: null
+    });
+
     return {
       imageId: asset.imageId,
       status: "ok",
@@ -471,6 +603,27 @@ Return ONLY the JSON object. No prose, no markdown.`;
       errorMessage: (e instanceof Error ? e.message : String(e)).slice(0, 500),
     });
     outcome.errorKind = "unexpected_exception";
+    await recordAnalysisRun({
+      imageId: asset.imageId,
+      folderId: asset.folderId,
+      providerId: visionProviderId,
+      model,
+      status: "failed",
+      parameters,
+      contextId: snapshotId,
+      contextHash: contentHash,
+      summary: null,
+      domains: null,
+      tags: null,
+      language: detectedLanguage,
+      sentiment: null,
+      transcript: transcript || null,
+      durationMs: Date.now() - totalStart,
+      inputTokens,
+      outputTokens,
+      errorKind: "unexpected_exception",
+      errorMessage: (e instanceof Error ? e.message : String(e)).slice(0, 500)
+    });
     return {
       imageId: asset.imageId,
       status: "failed",

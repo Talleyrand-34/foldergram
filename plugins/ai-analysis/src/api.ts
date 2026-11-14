@@ -24,6 +24,16 @@ import {
   resumeWorker
 } from "./worker.js";
 import { getImageAiStatus, getStatusSummary, markAllPendingInFolder, markPendingIfFresh, searchVideos } from "./storage.js";
+import {
+  captureAnalysisContext,
+  countAnalysisRuns,
+  listAnalysisRuns,
+  listContextSnapshots,
+  markAnalysedAsPending,
+  readActiveContext,
+  setActiveContext,
+  storeContextSnapshot
+} from "./storage.js";
 import { validateAiConfig } from "./config.js";
 import {
   getRecanonicalizationState,
@@ -192,6 +202,124 @@ export function registerRoutes(ctx: PluginContext): void {
           res.status(500).json({ error: "internal" });
         }
       },
+    },
+    {
+      method: "get",
+      path: "/context",
+      handler: async (_req: Request, res: Response) => {
+        try {
+          const active = await readActiveContext();
+          const snapshots = await listContextSnapshots(20);
+          res.json({
+            active: active
+              ? {
+                  id: active.id,
+                  kind: active.kind,
+                  contentHash: active.contentHash,
+                  createdAt: active.createdAt,
+                  domainCount: active.domainCount,
+                  languageCount: active.languageCount,
+                  folderCount: active.folderCount,
+                  analysedCount: active.analysedCount
+                }
+              : null,
+            snapshots
+          });
+        } catch (e) {
+          ctx.log(`context read failed: ${e instanceof Error ? e.message : String(e)}`);
+          res.status(500).json({ error: "internal" });
+        }
+      }
+    },
+    {
+      method: "post",
+      path: "/context/capture",
+      handler: adminOnly(async (_req: Request, res: Response) => {
+        try {
+          // The context is retrieved once, and it becomes the context the
+          // next analyses use: a whole pass is analysed with the same
+          // knowledge.
+          const context = await captureAnalysisContext();
+          const snapshot = await storeContextSnapshot(context);
+          await setActiveContext(snapshot.id);
+          ctx.log(
+            `context captured: ${snapshot.domainCount} domains, ${snapshot.languageCount} languages, ` +
+              `${snapshot.folderCount} folders, ${snapshot.analysedCount} posts analysed`
+          );
+          res.json({ snapshot });
+        } catch (e) {
+          ctx.log(`context capture failed: ${e instanceof Error ? e.message : String(e)}`);
+          res.status(500).json({ error: "internal" });
+        }
+      })
+    },
+    {
+      method: "post",
+      path: "/reanalyze",
+      handler: adminOnly(async (req: Request, res: Response) => {
+        try {
+          const body = (req.body ?? {}) as { folderId?: unknown; limit?: unknown; captureContext?: unknown };
+          const folderId =
+            body.folderId === undefined || body.folderId === null
+              ? null
+              : Number(body.folderId);
+          const limit =
+            body.limit === undefined || body.limit === null ? null : Math.floor(Number(body.limit));
+
+          if (folderId !== null && !Number.isFinite(folderId)) {
+            res.status(400).json({ error: "invalid folderId" });
+            return;
+          }
+          if (limit !== null && (!Number.isFinite(limit) || limit <= 0)) {
+            res.status(400).json({ error: "invalid limit" });
+            return;
+          }
+
+          // The context of this pass is retrieved once, before the posts go
+          // back into the queue.
+          let snapshot = null;
+          if (body.captureContext !== false) {
+            const context = await captureAnalysisContext();
+            snapshot = await storeContextSnapshot(context);
+            await setActiveContext(snapshot.id);
+          }
+
+          // The posts that were analysed go back into the queue. What they
+          // knew is not lost: the history keeps every analysis.
+          const marked = await markAnalysedAsPending({ folderId, limit });
+
+          ctx.log(
+            `re-analysis queued: ${marked} post(s)` +
+              (snapshot ? ` with the context ${snapshot.id}` : '')
+          );
+          res.json({ snapshot, marked, folderId, limit });
+        } catch (e) {
+          ctx.log(`re-analysis failed: ${e instanceof Error ? e.message : String(e)}`);
+          res.status(500).json({ error: "internal" });
+        }
+      })
+    },
+    {
+      method: "get",
+      path: "/runs/:imageId",
+      handler: async (req: Request, res: Response) => {
+        const imageId = Number(req.params.imageId);
+        if (!Number.isFinite(imageId)) {
+          res.status(400).json({ error: "invalid imageId" });
+          return;
+        }
+        try {
+          const runs = await listAnalysisRuns(imageId, 50);
+          res.json({
+            imageId,
+            analysisCount: await countAnalysisRuns(imageId),
+            runs
+          });
+        } catch (e) {
+          ctx.log(`runs read failed: ${e instanceof Error ? e.message : String(e)}`);
+          res.status(500).json({ error: "internal" });
+        }
+      }
     },
     {
       method: "get",

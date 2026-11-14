@@ -28,6 +28,12 @@ import { databaseManager } from "../../../server/dist/db/database.js";
 import type { IDbDriver } from "../../../server/dist/db/driver/types.js";
 import { getCacheService } from "../../../server/dist/services/cache-service.js";
 import { recordAiUsage } from "../../../server/dist/observability/telemetry.js";
+import {
+  hashContext,
+  type AnalysisContext,
+  type ContextSnapshot,
+  type ContextSnapshotWithBody
+} from "./context.js";
 
 export type AiStatus = "pending" | "running" | "ok" | "failed" | "skipped";
 
@@ -2009,4 +2015,510 @@ export async function resolvePendingSynonym(
      WHERE id = ?`,
     [resolution, id],
   );
+}
+
+// ---------------------------------------------------------------------------
+// The context of an analysis, and the history of the analyses
+// ---------------------------------------------------------------------------
+
+/**
+ * The context is retrieved once for a whole pass.
+ *
+ * It holds everything the analysis can know about the library at that
+ * moment: the taxonomy that exists, the domains that live together, the
+ * languages, and what is known about every folder.
+ *
+ * The retrieval is a handful of reads, and it is done once — not once per
+ * post.
+ */
+export async function captureAnalysisContext(): Promise<AnalysisContext> {
+  const capturedAt = new Date().toISOString();
+
+  const [domainRows, edgeRows, languageRows, folderRows, counted] = await Promise.all([
+    all(
+      `SELECT domain, video_count, folder_count, languages
+         FROM ai_domain_nodes
+        ORDER BY video_count DESC, domain ASC`
+    ) as Promise<Array<{ domain: string; video_count: number; folder_count: number; languages: string | null }>>,
+    all(
+      `SELECT source_domain, target_domain, weight
+         FROM ai_domain_edges
+        WHERE weight > 1
+        ORDER BY weight DESC, source_domain ASC`
+    ) as Promise<Array<{ source_domain: string; target_domain: string; weight: number }>>,
+    all(
+      `SELECT DISTINCT ai_language AS language
+         FROM images
+        WHERE ai_language IS NOT NULL AND ai_language <> '' AND ai_status = 'ok'
+        ORDER BY ai_language ASC`
+    ) as Promise<Array<{ language: string }>>,
+    all(
+      `SELECT r.folder_id, r.summary, r.top_domains, r.language, r.video_count, r.analyzed_count,
+              f.name AS folder_name
+         FROM ai_folder_rollup r
+         LEFT JOIN folders f ON f.id = r.folder_id
+        ORDER BY r.folder_id ASC`
+    ) as Promise<
+      Array<{
+        folder_id: number;
+        summary: string | null;
+        top_domains: string | null;
+        language: string | null;
+        video_count: number;
+        analyzed_count: number;
+        folder_name: string | null;
+      }>
+    >,
+    get(
+      `SELECT
+         (SELECT COUNT(*) FROM images WHERE ai_status = 'ok' AND is_deleted = 0) AS analysed,
+         (SELECT COUNT(*) FROM images WHERE ai_status = 'pending' AND is_deleted = 0) AS pending`
+    ) as Promise<{ analysed: number; pending: number } | undefined>
+  ]);
+
+  return {
+    capturedAt,
+    domains: domainRows.map((row) => ({
+      name: row.domain,
+      videoCount: Number(row.video_count ?? 0),
+      folderCount: Number(row.folder_count ?? 0),
+      languages: row.languages ? row.languages.split(',').filter((entry) => entry.trim() !== '') : []
+    })),
+    edges: edgeRows.map((row) => ({
+      source: row.source_domain,
+      target: row.target_domain,
+      weight: Number(row.weight ?? 0)
+    })),
+    // The languages of the posts that were analysed, plus the ones the
+    // taxonomy knows: a language that only lives in a domain still belongs
+    // to the context.
+    languages: [
+      ...new Set([
+        ...languageRows.map((row) => row.language),
+        ...domainRows.flatMap((row) =>
+          row.languages ? row.languages.split(',').map((entry) => entry.trim()) : []
+        )
+      ])
+    ]
+      .filter((entry) => entry !== '')
+      .sort(),
+    folders: folderRows.map((row) => ({
+      folderId: Number(row.folder_id),
+      name: row.folder_name ?? `folder ${row.folder_id}`,
+      summary: row.summary ?? null,
+      topDomains: row.top_domains ? row.top_domains.split(',').filter((entry) => entry.trim() !== '') : [],
+      language: row.language ?? null,
+      videoCount: Number(row.video_count ?? 0),
+      analyzedCount: Number(row.analyzed_count ?? 0)
+    })),
+    analysedCount: Number(counted?.analysed ?? 0),
+    pendingCount: Number(counted?.pending ?? 0)
+  };
+}
+
+/**
+ * Keeps a context.
+ *
+ * The same context is only kept once: a snapshot that holds what another
+ * snapshot already holds is the same snapshot.
+ */
+export async function storeContextSnapshot(
+  context: AnalysisContext
+): Promise<ContextSnapshot> {
+  const contentHash = hashContext(context);
+  const payload = JSON.stringify(context);
+
+  const existing = (await get(
+    `SELECT id, kind, content_hash, created_at, domain_count, language_count, folder_count, analysed_count
+       FROM ai_context_snapshots
+      WHERE content_hash = ?`,
+    [contentHash]
+  )) as {
+    id: number;
+    kind: string;
+    content_hash: string;
+    created_at: string;
+    domain_count: number;
+    language_count: number;
+    folder_count: number;
+    analysed_count: number;
+  } | undefined;
+
+  if (existing) {
+    return {
+      id: Number(existing.id),
+      kind: existing.kind,
+      contentHash: existing.content_hash,
+      createdAt: String(existing.created_at),
+      domainCount: Number(existing.domain_count),
+      languageCount: Number(existing.language_count),
+      folderCount: Number(existing.folder_count),
+      analysedCount: Number(existing.analysed_count)
+    };
+  }
+
+  const nowExpr = await nowLiteral();
+  const result = (await run(
+    `INSERT INTO ai_context_snapshots
+       (kind, payload, content_hash, domain_count, language_count, folder_count, analysed_count, created_at)
+     VALUES ('full', ?, ?, ?, ?, ?, ?, ${nowExpr})`,
+    [
+      payload,
+      contentHash,
+      context.domains.length,
+      context.languages.length,
+      context.folders.length,
+      context.analysedCount
+    ]
+  )) as { lastInsertId?: number; rowsAffected?: number };
+
+  const id = Number(result.lastInsertId ?? 0);
+
+  return {
+    id,
+    kind: 'full',
+    contentHash,
+    createdAt: context.capturedAt,
+    domainCount: context.domains.length,
+    languageCount: context.languages.length,
+    folderCount: context.folders.length,
+    analysedCount: context.analysedCount
+  };
+}
+
+/** One snapshot, without its body. */
+function toContextSnapshot(row: Record<string, unknown>): ContextSnapshot {
+  return {
+    id: Number(row.id),
+    kind: String(row.kind ?? 'full'),
+    contentHash: String(row.content_hash ?? ''),
+    createdAt: String(row.created_at ?? ''),
+    domainCount: Number(row.domain_count ?? 0),
+    languageCount: Number(row.language_count ?? 0),
+    folderCount: Number(row.folder_count ?? 0),
+    analysedCount: Number(row.analysed_count ?? 0)
+  };
+}
+
+/** The snapshots, newest first. */
+export async function listContextSnapshots(limit = 20): Promise<ContextSnapshot[]> {
+  const rows = (await all(
+    `SELECT id, kind, content_hash, created_at, domain_count, language_count, folder_count, analysed_count
+       FROM ai_context_snapshots
+      ORDER BY created_at DESC, id DESC
+      LIMIT ?`,
+    [limit]
+  )) as Array<Record<string, unknown>>;
+
+  return rows.map(toContextSnapshot);
+}
+
+/** One snapshot with the context it holds. */
+export async function readContextSnapshot(id: number): Promise<ContextSnapshotWithBody | null> {
+  const row = (await get(
+    `SELECT id, kind, payload, content_hash, created_at, domain_count, language_count, folder_count, analysed_count
+       FROM ai_context_snapshots
+      WHERE id = ?`,
+    [id]
+  )) as (Record<string, unknown> & { payload: string }) | undefined;
+
+  if (!row) return null;
+
+  let context: AnalysisContext | null = null;
+  try {
+    context = JSON.parse(row.payload) as AnalysisContext;
+  } catch {
+    context = null;
+  }
+
+  if (!context) return null;
+
+  return { ...toContextSnapshot(row), context };
+}
+
+/** The key of the setting that names the context the next analyses use. */
+export const AI_ANALYSIS_CONTEXT_SETTING_KEY = 'ai_analysis.context_id';
+
+/** The context the next analyses use, with its body. */
+export async function readActiveContext(): Promise<ContextSnapshotWithBody | null> {
+  const raw = (await get(
+    `SELECT value FROM app_settings WHERE key = ?`,
+    [AI_ANALYSIS_CONTEXT_SETTING_KEY]
+  )) as { value: string } | undefined;
+
+  const id = Number(raw?.value ?? 0);
+  if (!Number.isFinite(id) || id <= 0) return null;
+
+  return readContextSnapshot(id);
+}
+
+/**
+ * Names the context the next analyses use.
+ *
+ * The setting is what a pass points at: the analyses that follow are
+ * analysed with that context, and every one of them records it.
+ */
+export async function setActiveContext(id: number | null): Promise<void> {
+  const nowExpr = await nowLiteral();
+  if (id === null) {
+    await run(`DELETE FROM app_settings WHERE key = ?`, [AI_ANALYSIS_CONTEXT_SETTING_KEY]);
+    return;
+  }
+
+  await run(
+    `INSERT INTO app_settings (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    [AI_ANALYSIS_CONTEXT_SETTING_KEY, String(id)]
+  );
+  void nowExpr;
+}
+
+/** One analysis of a post, as it is kept. */
+export interface AnalysisRun {
+  readonly id: number;
+  readonly imageId: number;
+  readonly folderId: number | null;
+  readonly runNumber: number;
+  readonly providerId: string | null;
+  readonly model: string | null;
+  readonly status: string;
+  readonly parameters: string | null;
+  readonly contextId: number | null;
+  readonly contextHash: string | null;
+  readonly summary: string | null;
+  readonly summaryEn: string | null;
+  readonly summaryEs: string | null;
+  readonly domains: string | null;
+  readonly tags: string | null;
+  readonly language: string | null;
+  readonly sentiment: string | null;
+  readonly transcript: string | null;
+  readonly durationMs: number | null;
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly errorKind: string | null;
+  readonly errorMessage: string | null;
+  readonly createdAt: string;
+}
+
+/** What one analysis of a post is recorded with. */
+export interface AnalysisRunInput {
+  readonly imageId: number;
+  readonly folderId: number | null;
+  readonly providerId: string | null;
+  readonly model: string | null;
+  readonly status: 'ok' | 'failed' | 'skipped';
+  readonly parameters: unknown;
+  readonly contextId: number | null;
+  readonly contextHash: string | null;
+  readonly summary: string | null;
+  readonly summaryEn?: string | null;
+  readonly summaryEs?: string | null;
+  readonly domains: string[] | null;
+  readonly tags: string[] | null;
+  readonly language: string | null;
+  readonly sentiment: string | null;
+  readonly transcript: string | null;
+  readonly durationMs: number | null;
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly errorKind: string | null;
+  readonly errorMessage: string | null;
+}
+
+/**
+ * How many times a post has been analysed.
+ *
+ * The number is read from the history, so it is the number of analyses that
+ * were really made.
+ */
+export async function countAnalysisRuns(imageId: number): Promise<number> {
+  const row = (await get(
+    `SELECT COUNT(*) AS n FROM ai_analysis_runs WHERE image_id = ?`,
+    [imageId]
+  )) as { n: number } | undefined;
+
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Keeps one analysis of a post.
+ *
+ * The history grows: every analysis adds a row, and the run number says
+ * which one it was.
+ */
+export async function recordAnalysisRun(input: AnalysisRunInput): Promise<number> {
+  const runNumber = (await countAnalysisRuns(input.imageId)) + 1;
+  const nowExpr = await nowLiteral();
+
+  await run(
+    `INSERT INTO ai_analysis_runs
+       (image_id, folder_id, run_number, provider_id, model, status, parameters,
+        context_id, context_hash, summary, summary_en, summary_es, domains, tags,
+        language, sentiment, transcript, duration_ms, input_tokens, output_tokens,
+        error_kind, error_message, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${nowExpr})`,
+    [
+      input.imageId,
+      input.folderId,
+      runNumber,
+      input.providerId,
+      input.model,
+      input.status,
+      input.parameters === null || input.parameters === undefined
+        ? null
+        : JSON.stringify(input.parameters),
+      input.contextId,
+      input.contextHash,
+      input.summary,
+      input.summaryEn ?? null,
+      input.summaryEs ?? null,
+      input.domains ? JSON.stringify(input.domains) : null,
+      input.tags ? JSON.stringify(input.tags) : null,
+      input.language,
+      input.sentiment,
+      input.transcript,
+      input.durationMs,
+      input.inputTokens,
+      input.outputTokens,
+      input.errorKind,
+      input.errorMessage
+    ]
+  );
+
+  return runNumber;
+}
+
+/** The history of a post, oldest first. */
+export async function listAnalysisRuns(imageId: number, limit = 50): Promise<AnalysisRun[]> {
+  const rows = (await all(
+    `SELECT id, image_id, folder_id, run_number, provider_id, model, status, parameters,
+            context_id, context_hash, summary, summary_en, summary_es, domains, tags,
+            language, sentiment, transcript, duration_ms, input_tokens, output_tokens,
+            error_kind, error_message, created_at
+       FROM ai_analysis_runs
+      WHERE image_id = ?
+      ORDER BY run_number ASC
+      LIMIT ?`,
+    [imageId, limit]
+  )) as Array<Record<string, unknown>>;
+
+  return rows.map((row) => ({
+    id: Number(row.id),
+    imageId: Number(row.image_id),
+    folderId: row.folder_id === null || row.folder_id === undefined ? null : Number(row.folder_id),
+    runNumber: Number(row.run_number),
+    providerId: row.provider_id === null || row.provider_id === undefined ? null : String(row.provider_id),
+    model: row.model === null || row.model === undefined ? null : String(row.model),
+    status: String(row.status ?? ''),
+    parameters: row.parameters === null || row.parameters === undefined ? null : String(row.parameters),
+    contextId: row.context_id === null || row.context_id === undefined ? null : Number(row.context_id),
+    contextHash: row.context_hash === null || row.context_hash === undefined ? null : String(row.context_hash),
+    summary: row.summary === null || row.summary === undefined ? null : String(row.summary),
+    summaryEn: row.summary_en === null || row.summary_en === undefined ? null : String(row.summary_en),
+    summaryEs: row.summary_es === null || row.summary_es === undefined ? null : String(row.summary_es),
+    domains: row.domains === null || row.domains === undefined ? null : String(row.domains),
+    tags: row.tags === null || row.tags === undefined ? null : String(row.tags),
+    language: row.language === null || row.language === undefined ? null : String(row.language),
+    sentiment: row.sentiment === null || row.sentiment === undefined ? null : String(row.sentiment),
+    transcript: row.transcript === null || row.transcript === undefined ? null : String(row.transcript),
+    durationMs: row.duration_ms === null || row.duration_ms === undefined ? null : Number(row.duration_ms),
+    inputTokens: row.input_tokens === null || row.input_tokens === undefined ? null : Number(row.input_tokens),
+    outputTokens: row.output_tokens === null || row.output_tokens === undefined ? null : Number(row.output_tokens),
+    errorKind: row.error_kind === null || row.error_kind === undefined ? null : String(row.error_kind),
+    errorMessage: row.error_message === null || row.error_message === undefined ? null : String(row.error_message),
+    createdAt: String(row.created_at ?? '')
+  }));
+}
+
+/** How many analyses were made in the whole library. */
+export async function countAllAnalysisRuns(): Promise<number> {
+  const row = (await get(`SELECT COUNT(*) AS n FROM ai_analysis_runs`)) as { n: number } | undefined;
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Marks the posts that were already analysed as pending again.
+ *
+ * The knowledge of the post is not lost: the history keeps every analysis,
+ * and the new analysis is added to it.
+ */
+export async function markAnalysedAsPending(options: {
+  folderId?: number | null;
+  limit?: number | null;
+}): Promise<number> {
+  const folderClause =
+    options.folderId === null || options.folderId === undefined ? '' : ' AND folder_id = ?';
+  const params: unknown[] = [];
+
+  if (folderClause) params.push(options.folderId);
+
+  // The posts to mark are picked first: an UPDATE with an ORDER BY and a
+  // LIMIT is not something both databases understand.
+  const limitClause = options.limit && options.limit > 0 ? ` LIMIT ${Math.floor(options.limit)}` : '';
+  const rows = (await all(
+    `SELECT id
+       FROM images
+      WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'ok'${folderClause}
+      ORDER BY id ASC${limitClause}`,
+    params
+  )) as Array<{ id: number }>;
+
+  if (rows.length === 0) return 0;
+
+  const placeholders = rows.map(() => '?').join(', ');
+  const result = (await run(
+    `UPDATE images
+        SET ai_status = 'pending', ai_error = NULL
+      WHERE id IN (${placeholders})`,
+    rows.map((row) => row.id)
+  )) as { rowCount?: number; rowsAffected?: number };
+
+  return result.rowCount ?? result.rowsAffected ?? 0;
+}
+
+/**
+ * The context an analysis is run with.
+ *
+ * When a pass has named a context, that is the one: the whole pass is
+ * analysed with the same knowledge, so the answers can be compared with each
+ * other.
+ *
+ * Without one, the live context is used — and it is kept for a while, so it
+ * is retrieved once and not once per post.
+ */
+export async function resolveAnalysisContext(): Promise<{
+  context: AnalysisContext;
+  snapshotId: number | null;
+  contentHash: string;
+}> {
+  const activeId = await getCacheService().getOrLoad(
+    'ai:active-context-id',
+    5_000,
+    async () => {
+      const raw = (await get(`SELECT value FROM app_settings WHERE key = ?`, [
+        AI_ANALYSIS_CONTEXT_SETTING_KEY
+      ])) as { value: string } | undefined;
+      return Number(raw?.value ?? 0);
+    }
+  );
+
+  if (activeId > 0) {
+    const snapshot = await readContextSnapshot(activeId);
+    if (snapshot) {
+      return {
+        context: snapshot.context,
+        snapshotId: snapshot.id,
+        contentHash: snapshot.contentHash
+      };
+    }
+  }
+
+  const context = await getCacheService().getOrLoad(
+    'ai:context:live',
+    300_000,
+    captureAnalysisContext
+  );
+
+  return { context, snapshotId: null, contentHash: hashContext(context) };
 }

@@ -11,6 +11,7 @@ const productItems = [
   { text: 'How It Works', link: '/how-it-works' },
   { text: 'Features', link: '/features' },
   { text: 'Media Processing', link: '/media-processing' },
+  { text: 'The Context of an Analysis', link: '/ai-analysis-context' },
   { text: 'Security', link: '/security' }
 ];
 
