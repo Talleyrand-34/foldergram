@@ -19,6 +19,7 @@
  */
 
 import { appConfig } from '../config/env.js';
+import { recordCacheBackend, recordCacheEvent } from '../observability/cache-telemetry.js';
 import { log } from './log-service.js';
 import { ValkeyClient, type ValkeyOptions } from './valkey-client.js';
 
@@ -153,6 +154,8 @@ export class CacheService {
       };
       this.valkey = new ValkeyBackend(new ValkeyClient(clientOptions));
     }
+
+    recordCacheBackend(this.backend);
   }
 
   /** Which backend is in use. */
@@ -181,6 +184,9 @@ export class CacheService {
   private target(): CacheBackend {
     if (!this.valkey) return this.memory;
     if (Date.now() < this.valkeyBrokenUntil) return this.memory;
+    // The server is reachable again: the backend goes back to being the one
+    // that answers.
+    recordCacheBackend('valkey');
     return this.valkey;
   }
 
@@ -196,6 +202,8 @@ export class CacheService {
       this.valkeyBrokenUntil = Date.now() + BACKEND_RETRY_MS;
       const message = error instanceof Error ? error.message : String(error);
       log.warn('the cache server could not be reached, the process cache takes over', { error: message });
+      recordCacheEvent('error');
+      recordCacheBackend('memory');
       return command(this.memory);
     }
   }
@@ -205,16 +213,19 @@ export class CacheService {
     const raw = await this.run((backend) => backend.get(key));
     if (raw === null) {
       this.misses += 1;
+      recordCacheEvent('miss');
       return null;
     }
 
     this.hits += 1;
+    recordCacheEvent('hit');
     try {
       return JSON.parse(raw) as T;
     } catch {
       // A value that cannot be read is treated as a miss: the caller then
       // computes the answer again.
       this.misses += 1;
+      recordCacheEvent('miss');
       return null;
     }
   }
@@ -222,6 +233,7 @@ export class CacheService {
   /** Writes one key. */
   async set<T>(key: string, value: T, ttlMs: number): Promise<void> {
     this.writes += 1;
+    recordCacheEvent('write');
     const raw = JSON.stringify(value);
     await this.run((backend) => backend.set(key, raw, ttlMs));
   }

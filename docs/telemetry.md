@@ -198,6 +198,11 @@ becomes `_milliseconds`, and a counter gets a `_total` suffix.
 | `foldergram.ai.analysis.concurrency` | `foldergram_ai_analysis_concurrency` | up-down counter | - |
 | `foldergram.db.query.duration` | `foldergram_db_query_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `dialect`, `operation`, `table`, `status` |
 | `foldergram.db.query.count` | `foldergram_db_query_count_total` | counter | `dialect`, `operation`, `table`, `status` |
+| `foldergram.cache.hit` | `foldergram_cache_hit_total` | counter | - |
+| `foldergram.cache.miss` | `foldergram_cache_miss_total` | counter | - |
+| `foldergram.cache.write` | `foldergram_cache_write_total` | counter | - |
+| `foldergram.cache.error` | `foldergram_cache_error_total` | counter | - |
+| `foldergram.cache.backend` | `foldergram_cache_backend` | up-down counter | `backend` |
 | `foldergram.http.request.duration` | `foldergram_http_request_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `method`, `route`, `status_class` |
 | `foldergram.http.request.count` | `foldergram_http_request_count_total` | counter | `method`, `route`, `status_class` |
 
@@ -274,6 +279,39 @@ is the current depth and not a growing sum.
   down, the queue is not what filled it.
 - **`foldergram_ai_analysis_concurrency`** - how many videos the queue
   analyses at the same time. It follows the room the plan leaves.
+- **`foldergram_cache_hit_total`** / **`foldergram_cache_miss_total`** - how
+  many times the cache was asked for an answer, and how many times it had
+  to ask the database instead. The ratio between the two is the **hit rate**:
+  the number that says how much of the repeated work the cache took away.
+- **`foldergram_cache_write_total`** - how many answers were kept.
+- **`foldergram_cache_error_total`** - how many times the cache server could
+  not be reached. The application keeps working: the answers are kept inside
+  the process until the server answers again.
+- **`foldergram_cache_backend`** - which backend answers. `backend` is
+  `valkey` or `memory`, and the series of the backend in use is `1` while the
+  other is `0`. A `memory` value of `1` means the cache server cannot be
+  reached.
+
+  The key of an answer is never a label: there would be one series per
+  answer, and the backend would grow without bound.
+
+### The cache and the database together
+
+The cache is what keeps the database from answering the same question over
+and over. The two together say whether the work is being repeated:
+
+```
+# the questions that reached the database because the cache did not have them
+sum(rate(foldergram_cache_miss_total[5m]))
+
+# and the time the database spent on the images table
+sum by (table) (rate(foldergram_db_query_duration_milliseconds_sum[5m]))
+```
+
+A miss that grows while the database time grows with it means the answers
+are not being kept long enough. A hit rate that falls while the misses stay
+the same means the questions are all different, and the cache is not the
+answer.
 
 ### Labels that come from the resource
 
@@ -576,31 +614,54 @@ count({job="foldergram"})
 3. **Units**: set the unit of the token panels to `short` and the latency
    panels to `milliseconds`, so Grafana formats them.
 
-### The ready-made dashboard
+### The ready-made dashboards
 
-There is one, in [`deploy/grafana/foldergram-ai.json`](../../deploy/grafana/foldergram-ai.json).
+There are two.
+
+**The AI dashboard**, in [`deploy/grafana/foldergram-ai.json`](../../deploy/grafana/foldergram-ai.json).
 It has a row for the plan - what is left of each window, how long it lasts
 at the current rate, and whether somebody else is in the pool - and the
 rows for the queue, the analyses, the cost, the stages and the errors.
 
-To deploy it, copy it into the folder Grafana provisions from:
+**The profiling dashboard**, in [`deploy/grafana/profiling.json`](../../deploy/grafana/profiling.json).
+It has a row for the requests, a row for the database, a row for the cache, a
+row for the bottleneck, and the flame graphs.
+
+To deploy them, copy them into the folder Grafana provisions from:
 
 ```bash
 scp deploy/grafana/foldergram-ai.json \
   obs-host:/var/lib/grafana/dashboards/foldergram/ai.json
+scp deploy/grafana/profiling.json \
+  obs-host:/var/lib/grafana/dashboards/foldergram/profiling.json
 ```
 
-Grafana picks it up in half a minute. The data source it uses is the one
-already provisioned on that host (Mimir), and the dashboard depends on
+Grafana picks them up in half a minute. The data source they use is the one
+already provisioned on that host (Mimir), and the dashboards depend on
 nothing else.
 
-The two scripts next to it add panels to an existing dashboard, and both
+The scripts next to them add panels to an existing dashboard, and all of them
 are idempotent:
 
 ```bash
 python3 deploy/grafana/add_plan_panels.py     # the row of the plan
 python3 deploy/grafana/add_cost_panels.py     # the cost of one analysis
+python3 deploy/grafana/add_cache_panels.py    # the row of the cache
 ```
+
+### Reading the cache's row
+
+The cache is the answer to "how much of the same work is being done twice".
+- *Hit rate* is the number that says how well it is doing its job: the
+  percentage of the questions it could answer without the database.
+- *The cache server* says whether the answers come from the cache server or
+  from the process itself. A `0` means the server cannot be reached: the
+  application keeps working, but the answers are not shared and they do not
+  survive a restart.
+- *Questions the cache could not answer* are the ones that went to the
+  database — the work the cache did not save.
+- *Times the cache server could not be reached* is the health of the cache
+  server itself.
 
 ### Reading the plan's row
 
