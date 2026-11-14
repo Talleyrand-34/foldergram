@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import net from 'node:net';
 
 import { ValkeyClient } from '../src/services/valkey-client.js';
 
@@ -111,5 +112,37 @@ describe('valkey client', () => {
       expect(reads).toEqual(Array.from({ length: 25 }, (_, index) => String(index)));
       await client.delByPrefix('many:');
     });
+  });
+
+  it('drops the connection when the server does not answer', async () => {
+    // A server that takes the connection and never answers: the command
+    // times out, and the connection is dropped, because a command that was
+    // not answered leaves the answers out of step.
+    const sockets: net.Socket[] = [];
+    const server = net.createServer((socket) => {
+      sockets.push(socket);
+      socket.on('data', () => undefined);
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as net.AddressInfo).port;
+
+    const client = new ValkeyClient({ url: `valkey://127.0.0.1:${port}` });
+
+    try {
+      await expect(client.get('anything')).rejects.toThrow(/did not answer/);
+
+      // The next command opens a new connection instead of writing into a
+      // connection that is out of step.
+      const pending = client.get('anything');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      // The second connection is the one that is waiting now.
+      expect(sockets.length).toBeGreaterThanOrEqual(2);
+      pending.catch(() => undefined);
+    } finally {
+      await client.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

@@ -242,7 +242,9 @@ export class ValkeyClient {
 
     await this.ensureSocket();
     const socket = this.socket;
-    if (!socket) throw new ValkeyError('the cache is not connected');
+    if (!socket || socket.destroyed || !socket.writable) {
+      throw new ValkeyError('the cache is not connected');
+    }
 
     const payload = parts
       .map((part) => `$${Buffer.byteLength(part, 'utf8')}\r\n${part}\r\n`)
@@ -263,6 +265,12 @@ export class ValkeyClient {
         // answer the wrong promise.
         const index = this.pending.indexOf(entry);
         if (index !== -1) this.pending.splice(index, 1);
+
+        // The connection is dropped: a command that was not answered in time
+        // leaves the answers out of step, and a connection that does not
+        // answer is not to be trusted. The next command opens a new one.
+        this.dropConnection(new ValkeyError(`the cache did not answer in ${COMMAND_TIMEOUT_MS}ms`));
+
         reject(new ValkeyError(`the cache did not answer in ${COMMAND_TIMEOUT_MS}ms`));
       }, COMMAND_TIMEOUT_MS);
       // The timer must not keep the process alive on its own.
@@ -272,6 +280,20 @@ export class ValkeyClient {
 
     socket.write(frame);
     return reply;
+  }
+
+  /** Closes the connection and fails every command that is waiting on it. */
+  private dropConnection(error: Error): void {
+    const socket = this.socket;
+    this.socket = null;
+
+    if (socket) {
+      socket.removeAllListeners('close');
+      socket.removeAllListeners('error');
+      socket.destroy();
+    }
+
+    this.failAll(error);
   }
 
   /** Checks that the server answers. */
