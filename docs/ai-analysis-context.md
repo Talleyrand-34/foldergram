@@ -103,6 +103,20 @@ The canonicalizer works with the same context: the taxonomy of that moment,
 not the taxonomy of today. That is what makes the answers of a pass
 comparable.
 
+## What the snapshot holds
+
+The retrieval is trimmed to what can be used:
+
+| Part | Kept | Why |
+| --- | --- | --- |
+| The domains | the 500 most used | The canonicalizer is offered a list, not a library |
+| The folders | the 1 000 with the most analysed videos | A folder with three videos says nothing about the library |
+| The languages | all of them | There are few, and they all matter |
+| The counts | all of them | The numbers are what the operator reads |
+
+The counts are the whole truth: a snapshot of a library with 7 000 domains
+says so, even when it carries the 500 that the analysis can use.
+
 ## Without a snapshot
 
 The first analysis of a post needs no context to be retrieved: the live

@@ -2022,11 +2022,27 @@ export async function resolvePendingSynonym(
 // ---------------------------------------------------------------------------
 
 /**
+ * How many domains the context holds.
+ *
+ * The canonicalizer is offered the domains that exist, and it is offered a
+ * list, not a library: the most used ones are the ones a post can land on.
+ */
+const CONTEXT_DOMAIN_LIMIT = 500;
+
+/**
+ * How many folders the context holds.
+ *
+ * The folders are the ones with the most analysed videos: a folder with
+ * three videos says nothing about the library.
+ */
+const CONTEXT_FOLDER_LIMIT = 1000;
+
+/**
  * The context is retrieved once for a whole pass.
  *
  * It holds everything the analysis can know about the library at that
  * moment: the taxonomy that exists, the domains that live together, the
- * languages, and what is known about every folder.
+ * languages, and what is known about the folders.
  *
  * The retrieval is a handful of reads, and it is done once — not once per
  * post.
@@ -2078,12 +2094,14 @@ export async function captureAnalysisContext(): Promise<AnalysisContext> {
 
   return {
     capturedAt,
-    domains: domainRows.map((row) => ({
-      name: row.domain,
-      videoCount: Number(row.video_count ?? 0),
-      folderCount: Number(row.folder_count ?? 0),
-      languages: row.languages ? row.languages.split(',').filter((entry) => entry.trim() !== '') : []
-    })),
+    domains: domainRows
+      .slice(0, CONTEXT_DOMAIN_LIMIT)
+      .map((row) => ({
+        name: row.domain,
+        videoCount: Number(row.video_count ?? 0),
+        folderCount: Number(row.folder_count ?? 0),
+        languages: row.languages ? row.languages.split(',').filter((entry) => entry.trim() !== '') : []
+      })),
     edges: edgeRows.map((row) => ({
       source: row.source_domain,
       target: row.target_domain,
@@ -2102,15 +2120,17 @@ export async function captureAnalysisContext(): Promise<AnalysisContext> {
     ]
       .filter((entry) => entry !== '')
       .sort(),
-    folders: folderRows.map((row) => ({
-      folderId: Number(row.folder_id),
-      name: row.folder_name ?? `folder ${row.folder_id}`,
-      summary: row.summary ?? null,
-      topDomains: row.top_domains ? row.top_domains.split(',').filter((entry) => entry.trim() !== '') : [],
-      language: row.language ?? null,
-      videoCount: Number(row.video_count ?? 0),
-      analyzedCount: Number(row.analyzed_count ?? 0)
-    })),
+    folders: folderRows
+      .slice(0, CONTEXT_FOLDER_LIMIT)
+      .map((row) => ({
+        folderId: Number(row.folder_id),
+        name: row.folder_name ?? `folder ${row.folder_id}`,
+        summary: row.summary ?? null,
+        topDomains: row.top_domains ? row.top_domains.split(',').filter((entry) => entry.trim() !== '') : [],
+        language: row.language ?? null,
+        videoCount: Number(row.video_count ?? 0),
+        analyzedCount: Number(row.analyzed_count ?? 0)
+      })),
     analysedCount: Number(counted?.analysed ?? 0),
     pendingCount: Number(counted?.pending ?? 0)
   };
@@ -2158,7 +2178,7 @@ export async function storeContextSnapshot(
   }
 
   const nowExpr = await nowLiteral();
-  const result = (await run(
+  await run(
     `INSERT INTO ai_context_snapshots
        (kind, payload, content_hash, domain_count, language_count, folder_count, analysed_count, created_at)
      VALUES ('full', ?, ?, ?, ?, ?, ?, ${nowExpr})`,
@@ -2170,19 +2190,39 @@ export async function storeContextSnapshot(
       context.folders.length,
       context.analysedCount
     ]
-  )) as { lastInsertId?: number; rowsAffected?: number };
+  );
 
-  const id = Number(result.lastInsertId ?? 0);
+  // The row is read back: the id of a new row is not something every
+  // database hands out the same way.
+  const stored = (await get(
+    `SELECT id, kind, content_hash, created_at, domain_count, language_count, folder_count, analysed_count
+       FROM ai_context_snapshots
+      WHERE content_hash = ?`,
+    [contentHash]
+  )) as {
+    id: number;
+    kind: string;
+    content_hash: string;
+    created_at: string;
+    domain_count: number;
+    language_count: number;
+    folder_count: number;
+    analysed_count: number;
+  } | undefined;
+
+  if (!stored) {
+    throw new Error('the context snapshot could not be stored');
+  }
 
   return {
-    id,
-    kind: 'full',
-    contentHash,
-    createdAt: context.capturedAt,
-    domainCount: context.domains.length,
-    languageCount: context.languages.length,
-    folderCount: context.folders.length,
-    analysedCount: context.analysedCount
+    id: Number(stored.id),
+    kind: stored.kind,
+    contentHash: stored.content_hash,
+    createdAt: String(stored.created_at),
+    domainCount: Number(stored.domain_count),
+    languageCount: Number(stored.language_count),
+    folderCount: Number(stored.folder_count),
+    analysedCount: Number(stored.analysed_count)
   };
 }
 
@@ -2213,27 +2253,50 @@ export async function listContextSnapshots(limit = 20): Promise<ContextSnapshot[
   return rows.map(toContextSnapshot);
 }
 
+/**
+ * The bodies of the snapshots that were read, by their id.
+ *
+ * The body is big and it is the same for every post of the pass, so it is
+ * read once and kept here: the analysis of the next thousand posts must
+ * not read it a thousand times.
+ */
+const snapshotBodies = new Map<number, AnalysisContext>();
+
 /** One snapshot with the context it holds. */
 export async function readContextSnapshot(id: number): Promise<ContextSnapshotWithBody | null> {
+  let body = snapshotBodies.get(id) ?? null;
+
+  if (!body) {
+    const row = (await get(`SELECT payload FROM ai_context_snapshots WHERE id = ?`, [
+      id
+    ])) as { payload: string } | undefined;
+
+    if (!row) return null;
+
+    try {
+      body = JSON.parse(row.payload) as AnalysisContext;
+    } catch {
+      return null;
+    }
+
+    // The bodies of the old passes are dropped: the memory of the process
+    // is not a place to keep the knowledge of every pass ever made.
+    if (snapshotBodies.size > 4) {
+      snapshotBodies.delete(snapshotBodies.keys().next().value as number);
+    }
+    snapshotBodies.set(id, body);
+  }
+
   const row = (await get(
-    `SELECT id, kind, payload, content_hash, created_at, domain_count, language_count, folder_count, analysed_count
+    `SELECT id, kind, content_hash, created_at, domain_count, language_count, folder_count, analysed_count
        FROM ai_context_snapshots
       WHERE id = ?`,
     [id]
-  )) as (Record<string, unknown> & { payload: string }) | undefined;
+  )) as Record<string, unknown> | undefined;
 
   if (!row) return null;
 
-  let context: AnalysisContext | null = null;
-  try {
-    context = JSON.parse(row.payload) as AnalysisContext;
-  } catch {
-    context = null;
-  }
-
-  if (!context) return null;
-
-  return { ...toContextSnapshot(row), context };
+  return { ...toContextSnapshot(row), context: body };
 }
 
 /** The key of the setting that names the context the next analyses use. */
