@@ -172,3 +172,9 @@ All of them are append-only. The pruning of the history is up to the operator.
 | `plugins/ai-analysis/src/storage.ts` | The retrieval of the context, the snapshots and the history |
 | `plugins/ai-analysis/src/analyzer.ts` | The analysis with the context, and the record of the run |
 | `plugins/ai-analysis/src/api.ts` | The routes of the context, the re-analysis and the history |
+
+## See also
+
+The plan for the next plugin — one that analyses the music, and relates the
+posts that share a song — is in
+[`docs/plans/analysis-passes-and-relations.md`](./plans/analysis-passes-and-relations.md).
