@@ -1346,7 +1346,7 @@ export interface ClaimedVideo {
  * So the row is picked and marked in the same statement, and the rows that
  * another worker is holding are skipped instead of waited for.
  */
-export async function claimNextPending(): Promise<ClaimedVideo | null> {
+export async function claimNextPending(): Promise<(ClaimedVideo & { contextId: number | null }) | null> {
   const drv = await getDriver();
 
   if (drv.dialect === 'postgres') {
@@ -1367,48 +1367,53 @@ export async function claimNextPending(): Promise<ClaimedVideo | null> {
         RETURNING id, folder_id, absolute_path, mtime_ms`
     )) as { id: number; folder_id: number; absolute_path: string; mtime_ms: number } | undefined;
 
-    if (!row) return null;
-    return {
-      imageId: row.id,
-      folderId: row.folder_id,
-      absolutePath: row.absolute_path,
-      mtimeMs: row.mtime_ms,
-    };
+    if (row) {
+      return {
+        imageId: row.id,
+        folderId: row.folder_id,
+        absolutePath: row.absolute_path,
+        mtimeMs: row.mtime_ms,
+        contextId: null
+      };
+    }
+  } else {
+    // SQLite has no SKIP LOCKED, but it writes one row at a time anyway: the
+    // guard on the update is what keeps two workers from taking the same row.
+    // A worker that loses the race tries the next row instead of reporting an
+    // empty queue.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const row = (await drv.queryOne<{
+        id: number;
+        folder_id: number;
+        absolute_path: string;
+        mtime_ms: number;
+      }>(
+        `SELECT id, folder_id, absolute_path, mtime_ms FROM images
+          WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'pending'
+          ORDER BY id ASC LIMIT 1`
+      )) as { id: number; folder_id: number; absolute_path: string; mtime_ms: number } | undefined;
+
+      if (!row) break;
+
+      const claimed = await drv.execute(
+        `UPDATE images SET ai_status = 'running' WHERE id = ? AND ai_status = 'pending'`,
+        [row.id]
+      );
+      if (claimed.rowCount === 0) continue;
+
+      return {
+        imageId: row.id,
+        folderId: row.folder_id,
+        absolutePath: row.absolute_path,
+        mtimeMs: row.mtime_ms,
+        contextId: null
+      };
+    }
   }
 
-  // SQLite has no SKIP LOCKED, but it writes one row at a time anyway: the
-  // guard on the update is what keeps two workers from taking the same row.
-  // A worker that loses the race tries the next row instead of reporting an
-  // empty queue.
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const row = (await drv.queryOne<{
-      id: number;
-      folder_id: number;
-      absolute_path: string;
-      mtime_ms: number;
-    }>(
-      `SELECT id, folder_id, absolute_path, mtime_ms FROM images
-        WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'pending'
-        ORDER BY id ASC LIMIT 1`
-    )) as { id: number; folder_id: number; absolute_path: string; mtime_ms: number } | undefined;
-
-    if (!row) return null;
-
-    const claimed = await drv.execute(
-      `UPDATE images SET ai_status = 'running' WHERE id = ? AND ai_status = 'pending'`,
-      [row.id]
-    );
-    if (claimed.rowCount === 0) continue;
-
-    return {
-      imageId: row.id,
-      folderId: row.folder_id,
-      absolutePath: row.absolute_path,
-      mtimeMs: row.mtime_ms,
-    };
-  }
-
-  return null;
+  // There is nothing fresh left to analyse. Only now the posts that wait for
+  // the re-analysis are taken: the fresh posts always come first.
+  return claimNextReanalysis();
 }
 
 // ─── driver-specific query helpers ─────────────────────────────────────
@@ -2545,16 +2550,28 @@ export async function markAnalysedAsPending(options: {
  *
  * When a pass has named a context, that is the one: the whole pass is
  * analysed with the same knowledge, so the answers can be compared with each
- * other.
+ * other. A post of a re-analysis carries the context of its pass, and the
+ * active context is the one for everything else.
  *
  * Without one, the live context is used — and it is kept for a while, so it
  * is retrieved once and not once per post.
  */
-export async function resolveAnalysisContext(): Promise<{
+export async function resolveAnalysisContext(preferredSnapshotId?: number | null): Promise<{
   context: AnalysisContext;
   snapshotId: number | null;
   contentHash: string;
 }> {
+  if (preferredSnapshotId && preferredSnapshotId > 0) {
+    const preferred = await readContextSnapshot(preferredSnapshotId);
+    if (preferred) {
+      return {
+        context: preferred.context,
+        snapshotId: preferred.id,
+        contentHash: preferred.contentHash
+      };
+    }
+  }
+
   const activeId = await getCacheService().getOrLoad(
     'ai:active-context-id',
     5_000,
@@ -2584,4 +2601,228 @@ export async function resolveAnalysisContext(): Promise<{
   );
 
   return { context, snapshotId: null, contentHash: hashContext(context) };
+}
+
+// ---------------------------------------------------------------------------
+// The re-analysis: the posts that wait, and whether the library is ready
+// ---------------------------------------------------------------------------
+
+/**
+ * How well the library is ready for a re-analysis.
+ *
+ * The re-analysis gives every post the context of the library it is in. It
+ * only makes sense when the library is known: every post analysed, the
+ * taxonomy settled, and nothing waiting.
+ */
+export interface ReadinessCheck {
+  readonly name: string;
+  /** False when the check stops the re-analysis. */
+  readonly ok: boolean;
+  /** True when the check has to be answered before the re-analysis. */
+  readonly blocking: boolean;
+  readonly detail: string;
+}
+
+export interface ContextReadiness {
+  /** True when nothing blocks the re-analysis. */
+  readonly ready: boolean;
+  readonly checks: ReadinessCheck[];
+}
+
+/**
+ * Whether the library is ready for a re-analysis.
+ *
+ * The checks that block are the ones the re-analysis cannot do without: the
+ * posts that are still waiting, the ones that failed, the aliases a human
+ * has to decide, and the canonicalizer — without it the pass would file the
+ * posts without the context.
+ */
+export async function getContextReadiness(options: {
+  canonicalizerEnabled?: boolean;
+} = {}): Promise<ContextReadiness> {
+  const [counts, synonyms, domains, rollups] = await Promise.all([
+    get(
+      `SELECT
+         (SELECT COUNT(*) FROM images WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'pending') AS pending,
+         (SELECT COUNT(*) FROM images WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'failed') AS failed,
+         (SELECT COUNT(*) FROM images WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'ok') AS analysed,
+         (SELECT COUNT(*) FROM images WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'reanalysis') AS reanalysis`
+    ) as Promise<{ pending: number; failed: number; analysed: number; reanalysis: number } | undefined>,
+    get(`SELECT COUNT(*) AS n FROM ai_synonym_pending WHERE status = 'pending'`) as Promise<
+      { n: number } | undefined
+    >,
+    get(
+      `SELECT (SELECT COUNT(*) FROM ai_domain_nodes) AS domains,
+              (SELECT COUNT(DISTINCT ai_language) FROM images WHERE ai_language IS NOT NULL AND ai_language <> '') AS languages`
+    ) as Promise<{ domains: number; languages: number } | undefined>,
+    get(
+      `SELECT (SELECT COALESCE(SUM(analyzed_count), 0) FROM ai_folder_rollup) AS rolled,
+              (SELECT COUNT(*) FROM ai_folder_rollup) AS folders`
+    ) as Promise<{ rolled: number; folders: number } | undefined>
+  ]);
+
+  const pending = Number(counts?.pending ?? 0);
+  const failed = Number(counts?.failed ?? 0);
+  const analysed = Number(counts?.analysed ?? 0);
+  const synonymCount = Number(synonyms?.n ?? 0);
+  const domainCount = Number(domains?.domains ?? 0);
+  const languageCount = Number(domains?.languages ?? 0);
+  const rolled = Number(rollups?.rolled ?? 0);
+
+  const checks: ReadinessCheck[] = [
+    {
+      name: 'backlog',
+      ok: pending === 0,
+      blocking: true,
+      detail:
+        pending === 0
+          ? 'every video has been analysed'
+          : `${pending} video(s) are still waiting to be analysed`
+    },
+    {
+      name: 'failures',
+      ok: failed === 0,
+      blocking: true,
+      detail:
+        failed === 0
+          ? 'no video failed'
+          : `${failed} video(s) failed and are not analysed`
+    },
+    {
+      name: 'synonyms',
+      ok: synonymCount === 0,
+      blocking: true,
+      detail:
+        synonymCount === 0
+          ? 'the taxonomy has no alias waiting for a decision'
+          : `${synonymCount} alias(es) are waiting for a decision; the taxonomy is not settled`
+    },
+    {
+      name: 'canonicalizer',
+      ok: options.canonicalizerEnabled !== false,
+      blocking: true,
+      detail:
+        options.canonicalizerEnabled === false
+          ? 'the canonicalizer is off, so the pass would file the posts without the context'
+          : 'the canonicalizer is on'
+    },
+    {
+      name: 'rollups',
+      ok: rolled >= analysed,
+      blocking: false,
+      detail:
+        rolled >= analysed
+          ? `the folders know about the ${analysed} analysed posts`
+          : `the folders know about ${rolled} of the ${analysed} analysed posts`
+    },
+    {
+      name: 'taxonomy',
+      ok: domainCount > 0,
+      blocking: false,
+      detail: `${domainCount} domains and ${languageCount} languages`
+    }
+  ];
+
+  return {
+    ready: checks.every((check) => !check.blocking || check.ok),
+    checks
+  };
+}
+
+/**
+ * Puts the posts that were analysed in the queue of the re-analysis.
+ *
+ * They do not go back into the normal queue: the fresh posts come first,
+ * and the re-analysis waits until there is nothing else left.
+ *
+ * The posts keep their analysis until the re-analysis replaces it.
+ */
+export async function queueAnalysedForReanalysis(options: {
+  folderId?: number | null;
+  limit?: number | null;
+  contextId?: number | null;
+  requestedBy?: string | null;
+}): Promise<number> {
+  const folderClause =
+    options.folderId === null || options.folderId === undefined ? '' : ' AND folder_id = ?';
+  const params: unknown[] = [];
+
+  if (folderClause) params.push(options.folderId);
+
+  const limitClause =
+    options.limit && options.limit > 0 ? ` LIMIT ${Math.floor(options.limit)}` : '';
+  const rows = (await all(
+    `SELECT id
+       FROM images
+      WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'ok'${folderClause}
+      ORDER BY id ASC${limitClause}`,
+    params
+  )) as Array<{ id: number }>;
+
+  if (rows.length === 0) return 0;
+
+  const nowExpr = await nowLiteral();
+  for (const row of rows) {
+    await run(
+      `INSERT INTO ai_reanalysis_queue (image_id, context_id, requested_by, requested_at)
+       VALUES (?, ?, ?, ${nowExpr})
+       ON CONFLICT(image_id) DO UPDATE SET context_id = excluded.context_id`,
+      [row.id, options.contextId ?? null, options.requestedBy ?? null]
+    );
+  }
+
+  return rows.length;
+}
+
+/** How many posts wait for the re-analysis. */
+export async function countReanalysisQueued(): Promise<number> {
+  const row = (await get(`SELECT COUNT(*) AS n FROM ai_reanalysis_queue`)) as
+    | { n: number }
+    | undefined;
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Takes the next post of the re-analysis.
+ *
+ * It is only called when there is nothing else left to analyse: the fresh
+ * posts come first.
+ */
+export async function claimNextReanalysis(): Promise<
+  (ClaimedVideo & { contextId: number | null }) | null
+> {
+  const row = (await get(
+    `SELECT q.image_id, q.context_id, i.folder_id, i.absolute_path, i.mtime_ms
+       FROM ai_reanalysis_queue q
+       JOIN images i ON i.id = q.image_id
+      WHERE i.ai_status = 'ok'
+      ORDER BY q.image_id ASC
+      LIMIT 1`
+  )) as
+    | { image_id: number; context_id: number | null; folder_id: number; absolute_path: string; mtime_ms: number }
+    | undefined;
+
+  if (!row) return null;
+
+  // The post is claimed the same way a fresh one is: it becomes 'running',
+  // and it leaves the queue of the re-analysis.
+  const claimed = (await run(
+    `UPDATE images SET ai_status = 'running' WHERE id = ? AND ai_status = 'ok'`,
+    [row.image_id]
+  )) as { rowCount?: number; rowsAffected?: number };
+
+  if ((claimed.rowCount ?? claimed.rowsAffected ?? 0) === 0) {
+    await run(`DELETE FROM ai_reanalysis_queue WHERE image_id = ?`, [row.image_id]);
+    return null;
+  }
+
+  await run(`DELETE FROM ai_reanalysis_queue WHERE image_id = ?`, [row.image_id]);
+
+  return {
+    imageId: Number(row.image_id),
+    folderId: Number(row.folder_id),
+    absolutePath: row.absolute_path,
+    mtimeMs: Number(row.mtime_ms),
+    contextId: row.context_id === null || row.context_id === undefined ? null : Number(row.context_id)
+  };
 }

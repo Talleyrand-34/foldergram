@@ -32,6 +32,11 @@ export interface IndexedVideoAsset {
   durationMs: number | null;
   width: number | null;
   height: number | null;
+  /**
+   * The context the analysis of this post is made with, when the post comes
+   * from a pass that named one.
+   */
+  contextId?: number | null;
 }
 
 /** Currently-defined hook events. Extend by adding a key here + an emitter call. */

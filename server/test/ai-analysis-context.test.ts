@@ -278,3 +278,129 @@ describe.sequential('the analysis history and its context', () => {
     expect(text).toContain('3 posts');
   });
 });
+
+describe.sequential('the re-analysis waits, and needs a library that is known', () => {
+  let harness: DatabaseHarness;
+  let storage: StorageModule;
+  let driver: {
+    execute(sql: string, params?: unknown[]): Promise<unknown>;
+    queryOne<T>(sql: string, params?: unknown[]): Promise<T | undefined>;
+  };
+
+  beforeAll(async () => {
+    harness = await createDatabaseHarness();
+    storage = await import('../../plugins/ai-analysis/src/storage.js');
+
+    const { databaseManager } = await import('../src/db/database.js');
+    driver = await databaseManager.getConnection();
+
+    await driver.execute(
+      `INSERT INTO folders (slug, name, folder_path, role, updated_at)
+       VALUES ('pass', 'Pass', '/gallery/pass', 'normal', CURRENT_TIMESTAMP)`
+    );
+  });
+
+  afterAll(async () => {
+    await harness.close();
+  });
+
+  async function insertVideo(relativePath: string, aiStatus: string | null): Promise<number> {
+    await driver.execute(
+      `INSERT INTO images (
+         folder_id, filename, extension, relative_path, absolute_path, file_size, width, height,
+         media_type, mime_type, checksum_or_fingerprint, mtime_ms, first_seen_at, sort_timestamp,
+         thumbnail_path, preview_path, ai_status
+       ) VALUES (1, ?, 'mp4', ?, ?, 1024, 1920, 1080, 'video', 'video/mp4', ?, 1700000000000,
+                 '2026-01-01T00:00:00.000Z', 1700000000000, ?, ?, ?)`,
+      [
+        relativePath,
+        relativePath,
+        `/gallery/${relativePath}`,
+        `fingerprint-${relativePath}`,
+        `thumbnails/${relativePath}.jpg`,
+        `previews/${relativePath}.jpg`,
+        aiStatus
+      ]
+    );
+
+    const row = await driver.queryOne<{ id: number }>(
+      `SELECT id FROM images WHERE relative_path = ?`,
+      [relativePath]
+    );
+    return Number(row?.id ?? 0);
+  }
+
+  it('is not ready while posts are waiting or have failed', async () => {
+    await insertVideo('pass/pending.mp4', 'pending');
+    await insertVideo('pass/failed.mp4', 'failed');
+
+    const readiness = await storage.getContextReadiness({ canonicalizerEnabled: true });
+
+    expect(readiness.ready).toBe(false);
+    const blocking = readiness.checks.filter((check) => check.blocking && !check.ok);
+    expect(blocking.map((check) => check.name).sort()).toEqual(['backlog', 'failures']);
+  });
+
+  it('is not ready while an alias waits for a decision', async () => {
+    await driver.execute(
+      `UPDATE images SET ai_status = 'ok' WHERE relative_path IN ('pass/pending.mp4', 'pass/failed.mp4')`
+    );
+    await driver.execute(
+      `INSERT INTO ai_synonym_pending (canonical_domain, proposed_alias, status)
+       VALUES ('arts/music', 'music/reggaeton', 'pending')`
+    );
+
+    const readiness = await storage.getContextReadiness({ canonicalizerEnabled: true });
+
+    expect(readiness.ready).toBe(false);
+    expect(readiness.checks.find((check) => check.name === 'synonyms')?.ok).toBe(false);
+  });
+
+  it('is not ready without the canonicalizer', async () => {
+    await driver.execute(`DELETE FROM ai_synonym_pending`);
+
+    const readiness = await storage.getContextReadiness({ canonicalizerEnabled: false });
+
+    expect(readiness.ready).toBe(false);
+    expect(readiness.checks.find((check) => check.name === 'canonicalizer')?.ok).toBe(false);
+  });
+
+  it('is ready when the library is known', async () => {
+    const readiness = await storage.getContextReadiness({ canonicalizerEnabled: true });
+
+    expect(readiness.ready).toBe(true);
+  });
+
+  it('queues the analysed posts without touching what they know', async () => {
+    const analysed = await insertVideo('pass/done.mp4', 'ok');
+
+    const queued = await storage.queueAnalysedForReanalysis({ contextId: null });
+    expect(queued).toBeGreaterThanOrEqual(1);
+    expect(await storage.countReanalysisQueued()).toBeGreaterThanOrEqual(1);
+
+    // The post keeps its analysis: it is not put back into the normal queue.
+    const row = await driver.queryOne<{ ai_status: string }>(
+      `SELECT ai_status FROM images WHERE id = ?`,
+      [analysed]
+    );
+    expect(row?.ai_status).toBe('ok');
+  });
+
+  it('takes the fresh posts first, and the re-analysis only after', async () => {
+    const fresh = await insertVideo('pass/fresh.mp4', 'pending');
+    const queuedBefore = await storage.countReanalysisQueued();
+
+    // The fresh post is taken before the one that waits for the re-analysis.
+    const first = await storage.claimNextPending();
+    expect(first?.imageId).toBe(fresh);
+    expect(first?.contextId).toBeNull();
+
+    // Nothing fresh is left: now the re-analysis is taken.
+    const second = await storage.claimNextPending();
+    expect(second).not.toBeNull();
+    expect(second?.imageId).not.toBe(fresh);
+
+    // And the post that was taken leaves the queue of the re-analysis.
+    expect(await storage.countReanalysisQueued()).toBe(queuedBefore - 1);
+  });
+});

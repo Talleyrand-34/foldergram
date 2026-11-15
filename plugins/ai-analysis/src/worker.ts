@@ -1250,7 +1250,13 @@ async function fillPool(): Promise<void> {
         // Then the database, for any pending video we missed (e.g. from a
         // prior run).
         let asset: IndexedVideoAsset;
-        let claimed: { imageId: number; absolutePath: string; folderId: number; mtimeMs: number } | null = null;
+        let claimed: {
+          imageId: number;
+          absolutePath: string;
+          folderId: number;
+          mtimeMs: number;
+          contextId: number | null;
+        } | null = null;
 
         if (queue.length > 0) {
           asset = queue.shift()!;
@@ -1270,6 +1276,8 @@ async function fillPool(): Promise<void> {
             durationMs: null,
             width: null,
             height: null,
+            // A post of a re-analysis carries the context of its pass.
+            contextId: claimed.contextId ?? null,
           };
         }
 

@@ -107,9 +107,12 @@ export async function analyzeVideo(asset: IndexedVideoAsset): Promise<AnalysisRe
   };
 
   // The context of this run: the taxonomy that exists, the folders, and
-  // what has been analysed before. When a pass has named a context, that is
-  // the one, so every post of the pass is analysed with the same knowledge.
-  const { context, snapshotId, contentHash } = await resolveAnalysisContext();
+  // what has been analysed before. When the pass has named a context, that
+  // is the one, so every post of the pass is analysed with the same
+  // knowledge.
+  const { context, snapshotId, contentHash } = await resolveAnalysisContext(
+    asset.contextId ?? null
+  );
 
   // The configuration this run used, kept with the run: the model, the
   // parameters of the pipeline and the stages that ran.

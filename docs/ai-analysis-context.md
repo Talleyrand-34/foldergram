@@ -38,9 +38,12 @@ another one already holds is not stored twice.
 
 ## The re-analysis
 
-The re-analysis puts the posts that were analysed back into the queue. What
-they knew is not lost: the history keeps every analysis, and the new one is
-added to it.
+The re-analysis puts the posts that were analysed in a queue of their own.
+They do **not** go back into the normal queue: the fresh posts come first,
+and the re-analysis waits until there is nothing else left to analyse.
+
+The posts keep their analysis while they wait, so the library never shows an
+empty post because of a pending pass.
 
 ```
 POST /api/plugins/ai-analysis/reanalyze
@@ -52,11 +55,38 @@ POST /api/plugins/ai-analysis/reanalyze
 | `limit` | How many posts to queue. Omit it for all of them. |
 | `captureContext` | `false` to re-analyse with the context that is already active. |
 
-The answer says how many posts went back into the queue and which context
-they will be analysed with.
+## Before it happens: is the library known?
 
-The posts are queued, not analysed right away: the queue does the work, at
-the pace the plan allows.
+The re-analysis is the pass that gives every post the context of the library
+it is in. It only makes sense when the library **is** known — so the pass
+does not start when something is missing. The readiness is checked first:
+
+```
+GET /api/plugins/ai-analysis/context/readiness
+```
+
+| Check | Blocks the pass? | What it means |
+| --- | --- | --- |
+| `backlog` | yes | Every video has been analysed. While one is waiting, the pass would analyse a post against a library that is still changing. |
+| `failures` | yes | No video failed. A failed video is not an analysed one. |
+| `synonyms` | yes | No alias waits for a decision. The taxonomy has to be settled before the pass files every post with it. |
+| `canonicalizer` | yes | The canonicalizer is on. Without it the pass would file the posts without the context. |
+| `rollups` | no | The folders know about the analysed posts. |
+| `taxonomy` | no | How many domains and languages the context holds. |
+
+When something blocks the pass, the answer says what:
+
+```json
+{
+  "ready": false,
+  "message": "the re-analysis needs the library to be fully analysed and the taxonomy to be settled",
+  "blocking": ["1,234 video(s) are still waiting to be analysed"],
+  "checks": [ ... ]
+}
+```
+
+So the re-analysis is triggered once, when the library is analysed — and it
+can be triggered again later, when there is more to know.
 
 ## Every analysis is kept
 
@@ -130,8 +160,9 @@ which knowledge it was made with.
 | --- | --- |
 | `ai_context_snapshots` | The context, retrieved once for a pass, with its hash |
 | `ai_analysis_runs` | One row per analysis: the run number, the model, the parameters, the context and what it found |
+| `ai_reanalysis_queue` | The posts that wait for the re-analysis, with the context of their pass |
 
-Both are append-only. The pruning of the history is up to the operator.
+All of them are append-only. The pruning of the history is up to the operator.
 
 ## Where the code is
 

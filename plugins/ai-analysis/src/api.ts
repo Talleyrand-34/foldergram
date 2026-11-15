@@ -27,9 +27,11 @@ import { getImageAiStatus, getStatusSummary, markAllPendingInFolder, markPending
 import {
   captureAnalysisContext,
   countAnalysisRuns,
+  countReanalysisQueued,
+  getContextReadiness,
   listAnalysisRuns,
   listContextSnapshots,
-  markAnalysedAsPending,
+  queueAnalysedForReanalysis,
   readActiveContext,
   setActiveContext,
   storeContextSnapshot
@@ -254,15 +256,36 @@ export function registerRoutes(ctx: PluginContext): void {
       })
     },
     {
+      method: "get",
+      path: "/context/readiness",
+      handler: async (_req: Request, res: Response) => {
+        try {
+          const config = await readAiConfig();
+          const readiness = await getContextReadiness({
+            canonicalizerEnabled: Boolean(config.stages.canonicalizer.enabled)
+          });
+          res.json({
+            ...readiness,
+            queued: await countReanalysisQueued()
+          });
+        } catch (e) {
+          ctx.log(`readiness read failed: ${e instanceof Error ? e.message : String(e)}`);
+          res.status(500).json({ error: "internal" });
+        }
+      }
+    },
+    {
       method: "post",
       path: "/reanalyze",
       handler: adminOnly(async (req: Request, res: Response) => {
         try {
-          const body = (req.body ?? {}) as { folderId?: unknown; limit?: unknown; captureContext?: unknown };
+          const body = (req.body ?? {}) as {
+            folderId?: unknown;
+            limit?: unknown;
+            captureContext?: unknown;
+          };
           const folderId =
-            body.folderId === undefined || body.folderId === null
-              ? null
-              : Number(body.folderId);
+            body.folderId === undefined || body.folderId === null ? null : Number(body.folderId);
           const limit =
             body.limit === undefined || body.limit === null ? null : Math.floor(Number(body.limit));
 
@@ -275,8 +298,33 @@ export function registerRoutes(ctx: PluginContext): void {
             return;
           }
 
+          // The re-analysis is the pass that gives every post the context of
+          // the library. It only makes sense when the library is known: every
+          // post analysed, the taxonomy settled, and nothing waiting. So the
+          // readiness is checked first, and the pass does not start when
+          // something is missing.
+          const config = await readAiConfig();
+          const readiness = await getContextReadiness({
+            canonicalizerEnabled: Boolean(config.stages.canonicalizer.enabled)
+          });
+
+          if (!readiness.ready) {
+            const blocking = readiness.checks
+              .filter((check) => check.blocking && !check.ok)
+              .map((check) => check.detail);
+            ctx.log(`re-analysis refused: ${blocking.join('; ')}`);
+            res.status(409).json({
+              ready: false,
+              message:
+                'the re-analysis needs the library to be fully analysed and the taxonomy to be settled',
+              blocking,
+              checks: readiness.checks
+            });
+            return;
+          }
+
           // The context of this pass is retrieved once, before the posts go
-          // back into the queue.
+          // into the queue.
           let snapshot = null;
           if (body.captureContext !== false) {
             const context = await captureAnalysisContext();
@@ -284,15 +332,19 @@ export function registerRoutes(ctx: PluginContext): void {
             await setActiveContext(snapshot.id);
           }
 
-          // The posts that were analysed go back into the queue. What they
-          // knew is not lost: the history keeps every analysis.
-          const marked = await markAnalysedAsPending({ folderId, limit });
+          // The posts do not go back into the normal queue: they wait for
+          // the re-analysis, and the fresh posts come first.
+          const queued = await queueAnalysedForReanalysis({
+            folderId,
+            limit,
+            contextId: snapshot?.id ?? null
+          });
 
           ctx.log(
-            `re-analysis queued: ${marked} post(s)` +
+            `re-analysis queued: ${queued} post(s)` +
               (snapshot ? ` with the context ${snapshot.id}` : '')
           );
-          res.json({ snapshot, marked, folderId, limit });
+          res.json({ snapshot, queued, folderId, limit });
         } catch (e) {
           ctx.log(`re-analysis failed: ${e instanceof Error ? e.message : String(e)}`);
           res.status(500).json({ error: "internal" });
