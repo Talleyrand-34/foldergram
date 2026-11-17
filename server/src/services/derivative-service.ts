@@ -22,7 +22,7 @@ import { safeJoin } from '../utils/path-utils.js';
 import { isNonemptyDerivative } from '../utils/derivative-cache.js';
 import { shouldGenerateVideoPreview } from '../utils/video-playback-policy.js';
 import { getTranscoder } from './transcoder/index.js';
-import type { TranscodePlan } from './transcoder/types.js';
+import { GALLERY_TRANSCODER_PRIORITY, type TranscodePlan } from './transcoder/types.js';
 
 const execFileAsync = promisify(execFile);
 const DIRECT_VIDEO_PLAYBACK_ALLOWED_AUDIO_CODECS = new Set(['aac']);
@@ -588,7 +588,8 @@ async function writeAnimatedAvifThumbnail(
     ],
     inputPath: sourcePath,
     outputPath: thumbnailAbsolutePath,
-    label: 'animated-avif-thumbnail'
+    label: 'animated-avif-thumbnail',
+    priority: GALLERY_TRANSCODER_PRIORITY
   });
 }
 
@@ -629,7 +630,8 @@ async function writeAnimatedAvifPreview(
     ],
     inputPath: sourcePath,
     outputPath: previewAbsolutePath,
-    label: 'animated-avif-preview'
+    label: 'animated-avif-preview',
+    priority: GALLERY_TRANSCODER_PRIORITY
   });
 }
 
@@ -664,7 +666,8 @@ async function writeVideoThumbnail(sourcePath: string, thumbnailAbsolutePath: st
     ],
     inputPath: sourcePath,
     outputPath: thumbnailAbsolutePath,
-    label: 'video-thumbnail'
+    label: 'video-thumbnail',
+    priority: GALLERY_TRANSCODER_PRIORITY
   });
 }
 
@@ -679,7 +682,8 @@ export async function writeVideoPreview(sourcePath: string, previewAbsolutePath:
     plans: buildVideoPreviewPlans(),
     inputPath: sourcePath,
     outputPath: previewAbsolutePath,
-    label: 'video-preview'
+    label: 'video-preview',
+    priority: GALLERY_TRANSCODER_PRIORITY
   });
 }
 

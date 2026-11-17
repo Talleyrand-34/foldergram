@@ -545,4 +545,26 @@ describe('PostViewer', () => {
 
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
+
+  it('plays the original when the preview cannot be loaded', async () => {
+    const wrapper = mount(PostViewer, {
+      props: { image: createVideoDetail(31), isModal: true },
+      global: { stubs: globalStubs }
+    });
+    await flushPromises();
+
+    const player = wrapper.get('media-player').element as unknown as {
+      src?: { src?: string } | null;
+      dispatchEvent(event: Event): boolean;
+    };
+
+    // The preview is a derivative: it can be missing or broken. The original
+    // always plays, so the player moves to it instead of showing a dead frame.
+    expect(player.src?.src).toBe('/previews/31.mp4');
+
+    player.dispatchEvent(new Event('error'));
+    await flushPromises();
+
+    expect(player.src?.src).toBe('/api/originals/31');
+  });
 });

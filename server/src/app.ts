@@ -14,6 +14,7 @@ import { authService } from './services/auth-service.js';
 import { log } from './services/log-service.js';
 import { metricsService } from './services/metrics-service.js';
 import { lazyThumbnailsRouter, lazyPreviewsRouter } from './routes/lazy-derivatives.js';
+import { staticThumbnailsRouter, staticPreviewsRouter } from './routes/static-derivatives.js';
 import { createProtectedStaticOptions } from './utils/media-response.js';
 
 export function applyApiNoStoreHeaders(response: Pick<express.Response, 'setHeader'>) {
@@ -39,8 +40,21 @@ export function createApp() {
     app.use('/thumbnails', requireMediaAuthentication, lazyThumbnailsRouter);
     app.use('/previews', requireMediaAuthentication, lazyPreviewsRouter);
   } else {
-    app.use('/thumbnails', requireMediaAuthentication, express.static(appConfig.thumbnailsDir, createProtectedStaticOptions()));
-    app.use('/previews', requireMediaAuthentication, express.static(appConfig.previewsDir, createProtectedStaticOptions()));
+    // The static handler answers the files that are on disk. The routers
+    // behind it answer the misses: a video whose preview was never generated
+    // is served from the original, so the media plays instead of failing.
+    app.use(
+      '/thumbnails',
+      requireMediaAuthentication,
+      express.static(appConfig.thumbnailsDir, createProtectedStaticOptions({ fallthrough: true })),
+      staticThumbnailsRouter
+    );
+    app.use(
+      '/previews',
+      requireMediaAuthentication,
+      express.static(appConfig.previewsDir, createProtectedStaticOptions({ fallthrough: true })),
+      staticPreviewsRouter
+    );
   }
 
   app.use('/api', (request, response, next) => {

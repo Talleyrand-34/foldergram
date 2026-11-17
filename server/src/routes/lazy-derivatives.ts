@@ -8,30 +8,14 @@ import { generatePreviewDerivative, generateThumbnailDerivative } from '../servi
 import { scannerService } from '../services/scanner-service.js';
 import { resolveOriginalPath } from '../utils/media-paths.js';
 import { applyDerivativeErrorHeaders, applyProtectedMediaHeaders } from '../utils/media-response.js';
-import { normalizePath, safeJoin } from '../utils/path-utils.js';
 import { isNonemptyDerivative } from '../utils/derivative-cache.js';
+import { getRequestedPath, originalMediaRedirect, resolveDerivativePath } from './derivative-fallback.js';
 
 // In-memory map to deduplicate concurrent generation requests for the same derivative path.
 const inflightGenerations = new Map<string, Promise<void>>();
 const generationLimit = pLimit(appConfig.scanDerivativeConcurrency);
 
 type SendDerivativeResult = 'sent' | 'aborted';
-
-function getRequestedPath(request: express.Request): string | null {
-  const rawPath = request.params.path;
-  const relativePath = Array.isArray(rawPath) ? rawPath.join('/') : rawPath ?? '';
-  const normalizedPath = normalizePath(relativePath).replace(/^\/+/, '');
-
-  return normalizedPath.length > 0 ? normalizedPath : null;
-}
-
-function resolveDerivativePath(rootDir: string, requestedPath: string): string | null {
-  try {
-    return safeJoin(rootDir, requestedPath);
-  } catch {
-    return null;
-  }
-}
 
 function isConnectionTerminationError(error: unknown): boolean {
   if (!(error instanceof Error)) {
@@ -126,8 +110,12 @@ async function serveOrGenerate(
   // The preview is an optimisation for the deployments that generate it during
   // the scan (eager mode), not a requirement for playback. Generating it here
   // would block the request for the length of the transcode.
-  if (kind === 'preview' && imageRecord.media_type === 'video') {
-    response.redirect(302, `/api/originals/${imageRecord.id}`);
+  const redirect =
+    kind === 'preview'
+      ? originalMediaRedirect({ id: imageRecord.id, mediaType: imageRecord.media_type })
+      : null;
+  if (redirect) {
+    response.redirect(302, redirect);
     return;
   }
 

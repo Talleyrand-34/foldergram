@@ -164,6 +164,29 @@ Foldergram skips MP4 preview transcoding during scans. Compatible originals are 
 
 If a legacy-generated preview already exists on disk, it is used as the initial playback source and the `HD` toggle is offered when the original is higher resolution. Missing previews are not regenerated.
 
+### A video without a preview still plays
+
+A video whose preview was never generated is served from the original, in
+both derivative modes:
+
+| mode | what answers the preview URL |
+| --- | --- |
+| `lazy` | a redirect to `/api/originals/:id` |
+| `eager` | a redirect to `/api/originals/:id` |
+
+The original is streamed with range requests, so the browser plays it without
+waiting for a transcode. The browser asks for the preview URL because that is
+the URL the library hands out for every video, and the answer has to be the
+media - not an error.
+
+A derivative that is missing and does not belong to a video is a `404`. The
+preview of an image is made during the scan, so a missing one means the
+library does not know it.
+
+The player in the browser has the same fallback: when the media cannot be
+loaded from the preview URL, it asks for the original instead. Playback never
+depends on a derivative being there.
+
 When `DERIVATIVE_MODE=lazy` and a preview is explicitly requested, it is transcoded on demand with `ffmpeg` to:
 
 - H.264 video
@@ -227,6 +250,29 @@ there the administrator can turn the external transcoder off or move it.
 | `FFMPEG_TRANSCODER_MAX_UPLOAD_BYTES` | `536870912` | Sources above this stay local |
 
 The agent itself is documented in [`services/transcoder/README.md`](https://github.com/foldergram/foldergram/blob/main/services/transcoder/README.md).
+
+### Who goes first
+
+The agent has a fixed number of slots and one queue, and the queue is shared
+with the plugins: the AI analysis plugin sends its audio extractions as
+`ai-audio` jobs, and there are tens of thousands of them in the backlog.
+
+The work the gallery itself waits for goes first. The server marks its own
+derivative jobs as high priority, and the agent gives the free slots to the
+high priority jobs first, so a plugin that floods the agent can never hold
+the thumbnails and previews a visitor is waiting for. The queue keeps its
+arrival order inside a priority.
+
+The agent reports the split in its health answer:
+
+```json
+{
+  "concurrency": 2,
+  "running": 1,
+  "queued": 4,
+  "queuedByPriority": { "high": 0, "normal": 4 }
+}
+```
 
 ### What is worth sending away
 

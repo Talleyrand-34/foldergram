@@ -670,6 +670,7 @@
   const isModal = computed(() => props.isModal === true)
   const isSidebarSheetDragging = ref(false)
   const isPlayingHd = ref(false)
+  const isUsingOriginalFallback = ref(false)
   const isVideoPaused = ref(false)
   const videoDurationMs = ref(props.image?.durationMs ?? 0)
   const videoCurrentTimeMs = ref(0)
@@ -742,6 +743,13 @@
   const videoSrc = computed(() => {
     if (!props.image || props.image.mediaType !== 'video') {
       return props.image?.previewUrl ?? ''
+    }
+
+    // The preview is an optimisation, not a requirement: the original always
+    // plays. When the preview cannot be loaded the player falls back to it,
+    // so a missing or broken derivative never stops the media.
+    if (isUsingOriginalFallback.value && props.image.originalUrl) {
+      return props.image.originalUrl
     }
 
     if (isPlayingHd.value && props.image.originalUrl) {
@@ -1574,6 +1582,25 @@
     await attemptVideoPlayback()
   }
 
+  /**
+   * Play the original when the preview cannot be loaded.
+   *
+   * The preview URL is a derivative: it can be missing, stale or broken. The
+   * original is the media itself and it always plays, so the player moves to
+   * it instead of showing a dead frame.
+   */
+  function switchToOriginalFallback(): void {
+    if (isUsingOriginalFallback.value) {
+      return
+    }
+
+    if (props.image?.mediaType !== 'video' || !props.image.originalUrl) {
+      return
+    }
+
+    isUsingOriginalFallback.value = true
+  }
+
   function bindPlayerEventListeners(player: MediaPlayerElement | null) {
     removePlayerEventListeners?.()
     removePlayerEventListeners = null
@@ -1621,6 +1648,9 @@
     const handleEnded = () => {
       videoCurrentTimeMs.value = videoDurationMs.value
     }
+    const handleError = () => {
+      switchToOriginalFallback()
+    }
 
     player.addEventListener("loaded-metadata", handleReady)
     player.addEventListener("can-play", handleReady)
@@ -1630,6 +1660,7 @@
     player.addEventListener("duration-change", handleDuration)
     player.addEventListener("time-update", handleTimeUpdate)
     player.addEventListener("ended", handleEnded)
+    player.addEventListener("error", handleError)
 
     removePlayerEventListeners = () => {
       player.removeEventListener("loaded-metadata", handleReady)
@@ -1640,6 +1671,7 @@
       player.removeEventListener("duration-change", handleDuration)
       player.removeEventListener("time-update", handleTimeUpdate)
       player.removeEventListener("ended", handleEnded)
+      player.removeEventListener("error", handleError)
     }
 
     if (player.hasAttribute("data-can-play")) {
@@ -1655,6 +1687,7 @@
       resetSidebarSheetGesture()
       resetMediaSheetRevealGesture()
       isPlayingHd.value = false
+      isUsingOriginalFallback.value = false
       isVideoPaused.value = false
       videoDurationMs.value = props.image?.durationMs ?? 0
       videoCurrentTimeMs.value = 0

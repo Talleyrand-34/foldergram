@@ -22,9 +22,11 @@ export function applyDerivativeErrorHeaders(response: HeaderResponse): void {
   }
 }
 
-export function createProtectedStaticOptions() {
+export function createProtectedStaticOptions(options: { fallthrough?: boolean } = {}) {
   return {
-    fallthrough: false,
+    // The misses are answered by the route behind the static handler, so the
+    // handler has to let them through instead of turning them into an error.
+    fallthrough: options.fallthrough ?? false,
     setHeaders(response: HeaderResponse) {
       applyProtectedMediaHeaders(response);
     }
