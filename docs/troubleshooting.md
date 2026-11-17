@@ -222,6 +222,44 @@ library tables, including `likes`.
 
 Thumbnail-only rebuilds do not clear likes.
 
+## The Grafana dashboard is empty
+
+Three different things look like an empty dashboard, and they have three
+different causes.
+
+**Every panel is empty, with an error about the data source.** The
+dashboards name the Prometheus data source by its UID, and every Grafana
+gives it its own. Point the dashboard at the data source of this Grafana:
+
+```bash
+export DS_PROMETHEUS_UID=<uid of the Prometheus data source>
+python3 deploy/grafana/set_datasource.py deploy/grafana/foldergram-ai.json
+python3 deploy/grafana/set_datasource.py deploy/grafana/profiling.json
+```
+
+Then copy the files to the folder Grafana provisions from, as
+[telemetry.md](telemetry.md#the-ready-made-dashboards) says.
+
+**Only the panels of the requests are empty.** The request series exist only
+for the routes that were really called, and the Collector drops a metric a
+few minutes after its last call. The AI analysis worker talks to the
+database, not to the API, so an idle browser means an empty row. The
+*Requests in the last 15 min* panel of the profiling dashboard says whether
+the API is being used at all.
+
+**A panel shows no data although the metric is there.** The Collector
+exposes what it received, so compare the two:
+
+```bash
+curl -s http://127.0.0.1:8889/metrics | grep foldergram_ai_analyses
+```
+
+If the metric is there and Grafana does not show it, the data source of the
+dashboard is not the one that has the data. If it is not there, the
+application is not pushing it: check that the service has the variables
+(`systemctl show foldergram -p Environment`) and that the Collector is
+running (`systemctl status otelcol`).
+
 ## Docs build fails
 
 Use the root command:

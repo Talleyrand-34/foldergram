@@ -122,8 +122,31 @@ processors:
 exporters:
   prometheus:
     endpoint: 0.0.0.0:8889
+    # A metric that is not updated any more is kept for this long. Without
+    # it the default is 5 minutes, and a metric that goes quiet (the API is
+    # idle, the AI worker is busy) disappears from the scrape endpoint: the
+    # dashboard then says "no data" where it should say "zero".
+    metric_expiration: 30m
     resource_to_telemetry_conversion:
       enabled: true
+  otlp/tempo:
+    # The Tempo of the observability host (obs-host), which Grafana reads.
+    endpoint: 198.51.100.254:4317
+    tls:
+      insecure: true
+    # Tempo writes to object storage, so a push can take longer than the
+    # 10 seconds the exporter waits by default. The batch is retried
+    # instead of being lost, and the queue holds it while the link is down.
+    timeout: 60s
+    sending_queue:
+      enabled: true
+      num_consumers: 4
+      queue_size: 2000
+    retry_on_failure:
+      enabled: true
+      initial_interval: 2s
+      max_interval: 30s
+      max_elapsed_time: 30m
   debug:
     verbosity: basic
 
@@ -141,7 +164,7 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [debug]
+      exporters: [otlp/tempo, debug]
   telemetry:
     logs:
       level: info
@@ -157,10 +180,23 @@ Two things worth knowing about it:
   to the exporters. A metric that was just produced takes up to 5 seconds to
   show up in `/metrics`. That is normal, not a bug.
 
+The two settings that are not the default are there for a reason:
+
+- `metric_expiration` keeps a quiet metric on the scrape endpoint. The
+  default is 5 minutes, and the API of the application is only busy while
+  somebody is using the web UI: without this, the request panels of the
+  profiling dashboard go blank instead of showing a zero.
+- The Tempo exporter waits 60 seconds and keeps the batch in a queue for
+  half an hour. Tempo writes to object storage, so a push can take longer
+  than the 10 seconds the exporter waits by default, and the link between
+  the application host and the observability host does drop from time to
+  time. With the defaults a batch that does not make it in 5 minutes is
+  lost.
+
 To change the configuration:
 
 ```bash
-/opt/otelcol/otelcol --config=/opt/otelcol/config.yaml --dry-run   # check it
+/opt/otelcol/otelcol validate --config=/opt/otelcol/config.yaml   # check it
 systemctl restart otelcol
 ```
 
@@ -640,6 +676,19 @@ Grafana picks them up in half a minute. The data source they use is the one
 already provisioned on that host (Mimir), and the dashboards depend on
 nothing else.
 
+**The data source.** The dashboards name the Prometheus data source by its
+UID, and every Grafana gives it its own. On a Grafana that is not the one
+the dashboards were written for, every panel answers "datasource not
+found", which looks exactly like an empty dashboard. The UID can be given
+to the scripts and to the dashboards:
+
+```bash
+export DS_PROMETHEUS_UID=<uid of the Prometheus data source>
+
+python3 deploy/grafana/set_datasource.py deploy/grafana/foldergram-ai.json
+python3 deploy/grafana/set_datasource.py deploy/grafana/profiling.json
+```
+
 The scripts next to them add panels to an existing dashboard, and all of them
 are idempotent:
 
@@ -648,6 +697,9 @@ python3 deploy/grafana/add_plan_panels.py     # the row of the plan
 python3 deploy/grafana/add_cost_panels.py     # the cost of one analysis
 python3 deploy/grafana/add_cache_panels.py    # the row of the cache
 ```
+
+They take the data source from `DS_PROMETHEUS_UID` as well, so the panels
+they add point at the same data source as the rest of the dashboard.
 
 ### Reading the cache's row
 
@@ -672,6 +724,19 @@ The cache is the answer to "how much of the same work is being done twice".
 - *Shared* means somebody else is in the plan. The queue takes only its
   share while that is so, and the panel says how long it has been the
   case.
+
+### Reading the requests' row
+
+The row of the profiling dashboard answers "what does the user wait for".
+It is empty when the API is idle, and that is not a fault:
+
+- The request series exist only for the routes that were really called, and
+  the Collector drops a metric a few minutes after its last call. Nobody
+  using the web UI means no requests means no series.
+- The AI analysis worker talks to the database, not to the API: a busy
+  gallery with an idle browser is a normal thing to see.
+- *Requests in the last 15 min* is the panel that says whether the API is
+  being used at all. The rest of the row fills as soon as it is.
 
 ## Profiling
 
@@ -844,7 +909,7 @@ exporters:
 After changing the configuration, validate it before restarting:
 
 ```bash
-/opt/otelcol/otelcol --config=/opt/otelcol/config.yaml --dry-run
+/opt/otelcol/otelcol validate --config=/opt/otelcol/config.yaml
 systemctl restart otelcol
 journalctl -u otelcol -n 50 --no-pager
 ```

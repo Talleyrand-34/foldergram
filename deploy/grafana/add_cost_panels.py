@@ -14,11 +14,19 @@ The script is idempotent: running it twice does not add the panels twice.
 """
 
 import json
+import os
 import sys
 
 PATH = sys.argv[1] if len(sys.argv) > 1 else "deploy/grafana/foldergram-ai.json"
 
-DS = {"type": "prometheus", "uid": "PAE45454D0EDB9216"}
+# The data source of this Grafana. Another Grafana gives its Prometheus
+# another UID, and then every panel answers "datasource not found", which
+# looks exactly like an empty dashboard. The environment has the last word:
+# DS_PROMETHEUS_UID=<uid> python3 add_cache_panels.py
+DS = {
+    "type": "prometheus",
+    "uid": os.environ.get("DS_PROMETHEUS_UID", "PAE45454D0EDB9216")
+}
 COST_PANEL = "The cost of one analysis"
 PLAN_PAUSES_PANEL = "Pauses by the plan's wall (24h)"
 
