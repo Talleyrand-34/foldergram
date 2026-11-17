@@ -28,6 +28,25 @@
 /** The encoder a plan targets. */
 export type TranscoderEncoder = 'software' | 'vaapi';
 
+/**
+ * How urgent a job is for the agent that runs it.
+ *
+ * The agent has a fixed number of slots and one queue, and the queue is
+ * shared with the plugins: the AI analysis plugin sends its audio
+ * extractions as `ai-audio` jobs. The work the gallery itself needs - the
+ * thumbnails and previews a visitor is waiting for - goes first, so a plugin
+ * that floods the agent can never delay the media.
+ */
+export type TranscoderPriority = 'high' | 'normal';
+
+/**
+ * The priority of the derivative work the gallery itself waits for.
+ *
+ * A visitor is looking at the media while the thumbnail or the preview is
+ * being made, so it goes ahead of the background work a plugin asks for.
+ */
+export const GALLERY_TRANSCODER_PRIORITY: TranscoderPriority = 'high';
+
 /** One encoder plan: the ffmpeg arguments for a single encoder. */
 export interface TranscodePlan {
   /** Which encoder the plan targets. */
@@ -49,6 +68,11 @@ export interface TranscodeRequest {
   outputPath: string;
   /** Short label used for logs, e.g. `video-preview`. */
   label: string;
+  /**
+   * How urgent the job is. Defaults to `normal`; the gallery's own
+   * derivative work asks for `high`.
+   */
+  priority?: TranscoderPriority;
 }
 
 /** What a runner can do. */

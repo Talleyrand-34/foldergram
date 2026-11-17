@@ -107,6 +107,12 @@ export class RemoteTranscoder implements Transcoder {
       'x-foldergram-output-name': path.basename(request.outputPath)
     };
 
+    // The agent gives the high priority jobs the free slots first, so the
+    // work the gallery is waiting for is never stuck behind a plugin's job.
+    if (request.priority) {
+      headers['x-foldergram-priority'] = request.priority;
+    }
+
     if (this.token) {
       headers.authorization = `Bearer ${this.token}`;
     }

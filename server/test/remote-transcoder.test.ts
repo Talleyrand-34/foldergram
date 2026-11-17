@@ -145,6 +145,70 @@ describe.sequential('remote transcoder', () => {
     expect(await fs.readFile(target, 'utf8')).toBe('the produced file');
   });
 
+  it('sends the priority of the job so the agent can order the queue', async () => {
+    await importTranscoder();
+    await configure({
+      enabled: true,
+      url: 'http://agent.local:8787',
+      token: 'secret',
+      encoder: 'auto',
+      operations: ['video-preview'],
+      fallback: 'local',
+      maxUploadBytes: 1024 * 1024
+    });
+
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return new Response(Buffer.from('the produced file'), { status: 200 });
+    });
+
+    const sourcePath = await writeSource();
+
+    await (await transcoder.getTranscoder()).run({
+      plans: PLANS,
+      inputPath: sourcePath,
+      outputPath: outputPath(),
+      label: 'video-preview',
+      priority: 'high'
+    });
+
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(headers['x-foldergram-priority']).toBe('high');
+  });
+
+  it('leaves the priority out when the request does not name one', async () => {
+    await importTranscoder();
+    await configure({
+      enabled: true,
+      url: 'http://agent.local:8787',
+      token: 'secret',
+      encoder: 'auto',
+      operations: ['video-preview', 'ai-audio'],
+      fallback: 'local',
+      maxUploadBytes: 1024 * 1024
+    });
+
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return new Response(Buffer.from('the produced file'), { status: 200 });
+    });
+
+    const sourcePath = await writeSource();
+
+    await (await transcoder.getTranscoder()).run({
+      plans: PLANS,
+      inputPath: sourcePath,
+      outputPath: outputPath(),
+      label: 'ai-audio'
+    });
+
+    const headers = calls[0]?.init.headers as Record<string, string>;
+    expect(headers['x-foldergram-priority']).toBeUndefined();
+    expect(headers['x-foldergram-label']).toBe('ai-audio');
+  });
+
   it('keeps the token out of the configuration the browser sees', async () => {
     await importTranscoder();
     await configure({

@@ -57,6 +57,7 @@ The same secret goes into the Foldergram server as
 | `FOLDERGRAM_TRANSCODER_ALLOW_ANONYMOUS` | `0` | `1` runs without a token (tests only) |
 | `FOLDERGRAM_TRANSCODER_CONCURRENCY` | `2` | how many encodes run at the same time |
 | `FOLDERGRAM_TRANSCODER_QUEUE` | `32` | how many jobs may wait for a slot |
+| `FOLDERGRAM_TRANSCODER_PRIORITY_LABELS` | the gallery's own labels | the labels that take the free slots first |
 | `FOLDERGRAM_TRANSCODER_TMP` | `/var/tmp/foldergram-transcoder` | where the source and the result are staged |
 | `FOLDERGRAM_TRANSCODER_FFMPEG` | `ffmpeg` | the ffmpeg binary to run |
 | `FOLDERGRAM_TRANSCODER_TIMEOUT_MS` | `1800000` | how long a single job may take |
@@ -66,6 +67,27 @@ The same secret goes into the Foldergram server as
 Keep the concurrency low on a host that does other work. The agent stages
 the source file and the result on disk, so the temporary directory needs
 room for one source plus one result per running job.
+
+## The queue
+
+The agent has a fixed number of slots, and the queue in front of them is
+shared with everything that asks the agent to work: the gallery's own
+thumbnails and previews, and the background jobs the plugins send (the AI
+analysis plugin sends its audio extractions as `ai-audio`).
+
+The queue is **not** first in, first out. A job with a high priority takes
+the free slot first, so the media a visitor is waiting for is never stuck
+behind a background job. The order inside a priority is the arrival order.
+
+The priority comes from the `x-foldergram-priority` header, and a job without
+the header is ordered by its label: the labels in
+`FOLDERGRAM_TRANSCODER_PRIORITY_LABELS` go first. The answer of
+`GET /health` says how many jobs are waiting at each priority, and the log
+line of a finished job says how long it waited for a slot:
+
+```
+[transcoder] video-preview: done in 9210 ms with vaapi (1234567 bytes, waited 412 ms, priority high)
+```
 
 ## The GPU
 
@@ -86,7 +108,8 @@ curl -s http://minisforum:8787/health
   "ffmpeg": "7.1.5-0+deb13u1",
   "concurrency": 2,
   "running": 0,
-  "queued": 0
+  "queued": 0,
+  "queuedByPriority": { "high": 0, "normal": 0 }
 }
 ```
 
@@ -99,6 +122,7 @@ curl -s http://minisforum:8787/health
 | `authorization: Bearer <token>` | the shared secret |
 | `x-foldergram-plans` | base64 of `{ "plans": [{ "encoder": "vaapi", "args": [...] }] }` |
 | `x-foldergram-label` | a name for the logs |
+| `x-foldergram-priority` | `high` or `normal`; a high priority job takes the free slot first |
 | `x-foldergram-input-name` | the file name of the source |
 | `x-foldergram-output-name` | the file name of the result; its extension picks the container |
 

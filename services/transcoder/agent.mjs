@@ -66,8 +66,41 @@ const capabilities = {
 let queued = 0;
 /** Jobs that are running right now. */
 let running = 0;
-/** The jobs that are waiting for a free slot. */
+/**
+ * The jobs that are waiting for a free slot.
+ *
+ * The queue is ordered by priority, and by arrival inside a priority: the
+ * gallery's own work - the thumbnails and previews a visitor is waiting for
+ * - takes the free slots before the background work a plugin sends.
+ */
 const pending = [];
+
+/**
+ * The labels the gallery itself waits for.
+ *
+ * They go first. Everything else - the AI analysis plugin sends its audio
+ * extractions as `ai-audio` - waits its turn.
+ */
+const GALLERY_LABELS = new Set(
+  (process.env.FOLDERGRAM_TRANSCODER_PRIORITY_LABELS ??
+    'video-preview,video-thumbnail,animated-avif-preview,animated-avif-thumbnail')
+    .split(',')
+    .map((label) => label.trim())
+    .filter(Boolean)
+);
+
+/** The priority of a job: 0 goes first, 1 goes second. */
+function priorityOf(label, header) {
+  if (header === 'high') {
+    return 0;
+  }
+
+  if (header === 'normal') {
+    return 1;
+  }
+
+  return GALLERY_LABELS.has(label) ? 0 : 1;
+}
 
 const ffmpegVersion = await probeFfmpegVersion();
 await probeEncoders();
@@ -83,8 +116,12 @@ console.log(
  * The agent runs on a box that also does other work, so the number of
  * concurrent encodes is capped. Requests beyond the cap wait in line; a
  * queue that grows past the limit is refused instead of filling the disk.
+ *
+ * The line is not first in, first out: the jobs with a high priority take
+ * the free slots first, so the gallery's own media work is never stuck
+ * behind a background job.
  */
-function acquireSlot() {
+function acquireSlot(priority) {
   if (running < config.concurrency) {
     running += 1;
     return Promise.resolve();
@@ -96,15 +133,31 @@ function acquireSlot() {
 
   queued += 1;
   return new Promise((resolve) => {
-    pending.push(resolve);
+    pending.push({ resolve, priority });
   });
 }
 
+/** Take the job that has to run next: the best priority, the oldest one. */
+function takeNextPending() {
+  if (pending.length === 0) {
+    return null;
+  }
+
+  let bestIndex = 0;
+  for (let index = 1; index < pending.length; index += 1) {
+    if (pending[index].priority < pending[bestIndex].priority) {
+      bestIndex = index;
+    }
+  }
+
+  return pending.splice(bestIndex, 1)[0];
+}
+
 function releaseSlot() {
-  const next = pending.shift();
+  const next = takeNextPending();
   if (next) {
     queued -= 1;
-    next();
+    next.resolve();
     return;
   }
 
@@ -136,7 +189,11 @@ async function handle(request, response) {
       ffmpeg: ffmpegVersion,
       concurrency: config.concurrency,
       running,
-      queued
+      queued,
+      queuedByPriority: {
+        high: pending.filter((job) => job.priority === 0).length,
+        normal: pending.filter((job) => job.priority === 1).length
+      }
     });
     return;
   }
@@ -168,6 +225,7 @@ async function transcode(request, response) {
   const plans = parsePlans(headerValue(request, 'x-foldergram-plans'));
   const inputName = safeName(headerValue(request, 'x-foldergram-input-name'), 'input');
   const outputName = safeName(headerValue(request, 'x-foldergram-output-name'), 'output');
+  const priority = priorityOf(label, headerValue(request, 'x-foldergram-priority'));
 
   if (plans.length === 0) {
     respondJson(response, 400, { error: 'No encoder plan was sent.' });
@@ -180,8 +238,10 @@ async function transcode(request, response) {
     return;
   }
 
+  const queuedAt = Date.now();
+
   try {
-    await acquireSlot();
+    await acquireSlot(priority);
   } catch {
     // The client is still sending the source. Let it finish so the answer
     // reaches it instead of a broken connection.
@@ -190,6 +250,9 @@ async function transcode(request, response) {
     return;
   }
 
+  // How long the job waited for a slot. It is the number that says whether
+  // the queue is the thing that is in the way.
+  const waitedMs = Date.now() - queuedAt;
   const jobRoot = path.join(config.tempRoot, randomUUID());
   const startedAt = Date.now();
 
@@ -255,7 +318,7 @@ async function transcode(request, response) {
 
     console.log(
       `[transcoder] ${label}: done in ${Date.now() - startedAt} ms with ${succeeded} ` +
-      `(${stats.size} bytes)`
+      `(${stats.size} bytes, waited ${waitedMs} ms, priority ${priority === 0 ? 'high' : 'normal'})`
     );
   } finally {
     releaseSlot();
