@@ -199,12 +199,21 @@ interface AiInstruments {
   queueDepth: ReturnType<ReturnType<typeof metrics.getMeter>['createUpDownCounter']>;
   pauses: ReturnType<ReturnType<typeof metrics.getMeter>['createCounter']>;
   concurrency: ReturnType<ReturnType<typeof metrics.getMeter>['createUpDownCounter']>;
+  backlog: ReturnType<ReturnType<typeof metrics.getMeter>['createUpDownCounter']>;
+  reconciled: ReturnType<ReturnType<typeof metrics.getMeter>['createCounter']>;
 }
 
 let instruments: AiInstruments | null = null;
 let instrumentsProvider: unknown = null;
 /** The last queue depth that was published, to turn it into a delta. */
 let lastQueueDepth = 0;
+/**
+ * The last backlog that was published, to turn it into a delta.
+ *
+ * The backlog is a gauge of what is *not* in the queue, so it moves in both
+ * directions; the counter needs a delta.
+ */
+let lastBacklog = 0;
 /**
  * The last concurrency that was published, to turn it into a delta.
  *
@@ -252,12 +261,20 @@ function getInstruments(): AiInstruments {
     }),
     concurrency: meter.createUpDownCounter('foldergram.ai.analysis.concurrency', {
       description: 'How many videos are analysed at the same time'
+    }),
+    backlog: meter.createUpDownCounter('foldergram.ai.backlog', {
+      description:
+        'Videos of the library that are not analysed yet, by state (unanalysed, failed, pending)'
+    }),
+    reconciled: meter.createCounter('foldergram.ai.reconciled', {
+      description: 'Videos the reconciler put in the queue to keep up with the library'
     })
   };
   instrumentsProvider = provider;
   // A new provider starts from zero, so the delta that brings the counter
   // back to the real depth is computed against zero.
   lastQueueDepth = 0;
+  lastBacklog = 0;
 
   return instruments;
 }
@@ -362,6 +379,46 @@ export function recordAiPause(sample: AiPauseSample): void {
       provider: sample.providerId ?? 'unknown',
       cause: sample.cause
     });
+  } catch (error) {
+    logTelemetryError('metrics', error);
+  }
+}
+
+/**
+ * Publishes the backlog of the library.
+ *
+ * The queue depth says what the worker is about to do. The backlog says what
+ * it is *not* going to do: the videos nobody has analysed yet and the
+ * failures that are waiting. A queue that is idle with a backlog behind it
+ * is a queue that stopped without anybody noticing, and this is the number
+ * that would have shown it.
+ */
+export function setAiBacklog(unanalysed: number, failed: number, pending: number): void {
+  const values = {
+    unanalysed: Number.isFinite(unanalysed) && unanalysed > 0 ? Math.floor(unanalysed) : 0,
+    failed: Number.isFinite(failed) && failed > 0 ? Math.floor(failed) : 0,
+    pending: Number.isFinite(pending) && pending > 0 ? Math.floor(pending) : 0
+  };
+  const total = values.unanalysed + values.failed + values.pending;
+
+  try {
+    const delta = total - lastBacklog;
+    if (delta !== 0) {
+      getInstruments().backlog.add(delta, { state: 'library' });
+      lastBacklog = total;
+    }
+  } catch (error) {
+    logTelemetryError('metrics', error);
+  }
+}
+
+/** Records that the reconciler put videos in the queue. */
+export function recordAiReconciled(count: number): void {
+  const amount = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  if (amount === 0) return;
+
+  try {
+    getInstruments().reconciled.add(amount);
   } catch (error) {
     logTelemetryError('metrics', error);
   }

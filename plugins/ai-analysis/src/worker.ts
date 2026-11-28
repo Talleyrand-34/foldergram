@@ -19,16 +19,22 @@
  * Operator control: POST /pause stops the worker from claiming new work,
  * POST /resume starts it again. The state is observable via GET /status.
  *
- * Auto-backfill: when AI_ANALYSIS_AUTO_BACKFILL=1 at boot, the worker
- * walks every folder that has at least one video and hasn't been analyzed
- * yet, and enqueues them as pending. Disabled by default to avoid
- * surprising users with a sudden queue spike on first install.
+ * The queue's policy lives in the configuration (config.queue), not in the
+ * environment: the mode decides whether a video is queued when it is
+ * indexed, and the reconciler keeps the queue in step with the library
+ * whatever the mode does. See reconciler.ts.
  */
 
 import { setTimeout as sleep } from "node:timers/promises";
 
 import type { IndexedVideoAsset, PluginContext } from "../../../server/dist/plugins/types.js";
-import { recordAiPause, setAiConcurrency, setAiQueueDepth } from "../../../server/dist/observability/telemetry.js";
+import {
+  recordAiPause,
+  recordAiReconciled,
+  setAiBacklog,
+  setAiConcurrency,
+  setAiQueueDepth
+} from "../../../server/dist/observability/telemetry.js";
 import { recordPlanState } from "../../../server/dist/observability/plan-metrics.js";
 import { analyzeVideo } from "./analyzer.js";
 import {
@@ -46,19 +52,27 @@ import {
   type SmartProviderState
 } from "./lib/smart-usage.js";
 import {
+  backfillLibrary,
+  nextAttemptAt,
+  queueIsAutomatic,
+  reconcileOnce,
+  type ReconcileOutcome
+} from "./reconciler.js";
+import {
   claimNextPending,
   countPendingAnalyses,
+  getCachedAnalysisBacklog,
   loadPlanReadings,
   prunePlanReadings,
   recordPlanReading,
-  getDistinctFolderIdsWithPendingOrUnanalyzedVideos,
   getStatusSummary,
   markFailed,
-  markFolderUnanalyzedAsPending,
   markPendingIfFresh,
   markRunning,
+  recordAttempt,
   reclaimStuckVideos,
   resetToPending,
+  type AnalysisBacklog
 } from "./storage.js";
 
 const POLL_INTERVAL_MS = 5_000;
@@ -124,6 +138,42 @@ const lastPlanReadAt = new Map<string, number>();
 let lastPlanPrune = 0;
 let timer: NodeJS.Timeout | null = null;
 let log: PluginContext["log"] = ((msg) => console.log(`[ai-analysis] ${msg}`));
+
+/**
+ * The plugin's context, kept so the queue's policy can be applied at any
+ * moment: the hook is subscribed when the policy says the queue is
+ * automatic, and unsubscribed when it says it is not.
+ */
+let pluginCtx: PluginContext | null = null;
+
+/**
+ * The handler subscribed to `video.indexed`, when the queue is automatic.
+ *
+ * It is kept so it can be taken off again: the policy is a setting, and a
+ * setting that is turned off has to take effect without a restart.
+ */
+let indexedHook: ((asset: IndexedVideoAsset) => void) | null = null;
+
+/** When the library was last reconciled with the queue. */
+let lastReconcileAt = 0;
+
+/** What the last sweep did. */
+let lastReconcile: ReconcileOutcome | null = null;
+
+/** When the idle warning was last said, so it is not repeated every sweep. */
+let lastIdleWarningAt = 0;
+
+/** The idle warning that was last said, so a changed one is said again. */
+let lastIdleWarning: string | null = null;
+
+/**
+ * How long the idle warning waits before it is said again.
+ *
+ * The warning is the one that would have caught the queue going idle with a
+ * backlog behind it. It is said when it changes and at most once an hour
+ * otherwise.
+ */
+const IDLE_WARNING_INTERVAL_MS = 60 * 60_000;
 
 /**
  * When non-null, the worker pauses processing until this timestamp. Set by
@@ -471,6 +521,7 @@ export function enqueueAnalysis(asset: IndexedVideoAsset): void {
 
 export function startBackgroundWorker(ctx: PluginContext): void {
   log = ctx.log;
+  pluginCtx = ctx;
   if (timer === null) {
     timer = setInterval(tick, POLL_INTERVAL_MS);
     void tick();
@@ -481,48 +532,189 @@ export function startBackgroundWorker(ctx: PluginContext): void {
   // them once at boot so they get retried instead of stranded.
   void reclaimStuckWork();
 
-  // Auto-backfill: schedule every folder that has a video but hasn't been
-  // analyzed yet. Gated by AI_ANALYSIS_AUTO_BACKFILL=1 so it doesn't fire
-  // on every install. Triggered once per process.
-  if (process.env.AI_ANALYSIS_AUTO_BACKFILL === '1') {
-    void runAutoBackfill();
-  }
+  // The policy decides whether the hook is subscribed at all.
+  void applyQueuePolicy();
+
+  // The first sweep: the library is reconciled with the queue, so whatever
+  // was indexed while nothing was listening is picked up. In the backfill
+  // mode the whole library is swept at once — that is what the mode means.
+  void runBootReconcile();
 }
 
-async function runAutoBackfill(): Promise<void> {
+/**
+ * The sweep that runs at boot.
+ *
+ * The backfill mode sweeps the whole library; the other modes sweep a batch
+ * and let the timer do the rest.
+ */
+async function runBootReconcile(): Promise<void> {
   try {
-    const folderIds = await getDistinctFolderIdsWithPendingOrUnanalyzedVideos();
-    if (folderIds.length === 0) {
-      log('auto-backfill: nothing to do (all videos already analyzed)');
+    const config = await readAiConfig();
+    if (config.queue.mode !== "backfill") {
+      await runReconcile("boot");
       return;
     }
-    log(`auto-backfill: queuing ${folderIds.length} folders for analysis`);
-    for (const folderId of folderIds) {
-      try {
-        // Mark every unanalyzed video in the folder as pending. The worker
-        // tick will pick them up; no need to push to the in-memory queue.
-        await markPendingIfFresh(0, 0); // unused — see per-folder function
-      } catch {
-        // ignore
-      }
-    }
-    // Actually trigger per-folder enqueueing. We use a lightweight path
-    // here: read all unanalyzed video ids in those folders, build the
-    // IndexedVideoAsset shape we have available, and push them onto the
-    // in-memory queue. The tick will then process them.
-    for (const folderId of folderIds) {
-      await enqueueFolderUnanalyzed(folderId);
-    }
+
+    const result = await backfillLibrary(config.queue);
+    log(`backfill: ${result.videosQueued} video(s) queued across ${result.foldersScanned} folder(s)`);
+    if (result.videosQueued > 0) recordAiReconciled(result.videosQueued);
+    await runReconcile("boot");
   } catch (e) {
-    log(`auto-backfill failed: ${e instanceof Error ? e.message : String(e)}`);
+    log(`the backfill failed: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
 
-async function enqueueFolderUnanalyzed(folderId: number): Promise<void> {
-  // Mark every unanalyzed video in this folder as pending. The periodic
-  // tick then picks them up and processes them in id order.
-  const n = await markFolderUnanalyzedAsPending(folderId);
-  log(`auto-backfill: marked ${n} videos pending in folder ${folderId}`);
+/**
+ * Apply the queue's policy.
+ *
+ * The mode is a setting, not a constant: turning it off has to take effect
+ * without a restart, so the hook is taken off when the policy says the
+ * queue is manual.
+ */
+export async function applyQueuePolicy(): Promise<void> {
+  try {
+    const config = await readAiConfig();
+    const mode = config.queue.mode;
+    const wantsHook = queueIsAutomatic(mode);
+
+    if (wantsHook && indexedHook === null) {
+      const handler = (asset: IndexedVideoAsset): void => {
+        void enqueueAnalysis(asset);
+      };
+      indexedHook = handler;
+      pluginCtx?.hooks.on("video.indexed", handler);
+      log(`the queue is in "${mode}" mode — a video is queued when it is indexed`);
+      return;
+    }
+
+    if (!wantsHook && indexedHook !== null) {
+      const handler = indexedHook;
+      indexedHook = null;
+      pluginCtx?.hooks.off("video.indexed", handler);
+      log(`the queue is in "${mode}" mode — nothing is queued automatically`);
+      return;
+    }
+
+    log(`the queue is in "${mode}" mode`);
+  } catch (e) {
+    log(`the queue policy could not be applied: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+/**
+ * Run one sweep of the library.
+ *
+ * The sweep is the safety net under the hook: it finds the videos that
+ * were indexed while nothing was listening and puts them in the queue.
+ */
+async function runReconcile(why: string): Promise<void> {
+  try {
+    const config = await readAiConfig();
+    const outcome = await reconcileOnce(config.queue);
+    lastReconcile = outcome;
+    lastReconcileAt = Date.now();
+
+    if (outcome.queued > 0) {
+      recordAiReconciled(outcome.queued);
+      log(
+        `reconciled (${why}): ${outcome.queued} video(s) queued — ` +
+          `${outcome.unanalysed} still unanalysed, ${outcome.retryableFailed} failure(s) due`
+      );
+    }
+
+    await publishBacklog(config.queue.maxAttempts);
+
+    // The warning that would have caught the queue going idle with a
+    // backlog behind it.
+    if (outcome.manual && outcome.unanalysed > 0) {
+      const warning = `the queue is idle in manual mode: ${outcome.unanalysed} video(s) have never been analysed and ${outcome.retryableFailed} failure(s) are waiting for a retry`;
+      const now = Date.now();
+      if (warning !== lastIdleWarning || now - lastIdleWarningAt > IDLE_WARNING_INTERVAL_MS) {
+        lastIdleWarning = warning;
+        lastIdleWarningAt = now;
+        log(warning);
+      }
+    } else if (!outcome.manual) {
+      lastIdleWarning = null;
+    }
+  } catch (e) {
+    log(`the reconcile failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+/**
+ * Run a sweep when it is due.
+ *
+ * The interval comes from the policy, so the operator can make the queue
+ * follow the library more or less closely.
+ */
+async function maybeReconcile(): Promise<void> {
+  try {
+    const config = await readAiConfig();
+    const intervalMs = Math.max(1, config.queue.reconcileIntervalMinutes) * 60_000;
+    if (Date.now() - lastReconcileAt < intervalMs) return;
+    await runReconcile("timer");
+  } catch (e) {
+    log(`the reconcile could not be scheduled: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+/**
+ * Publish the backlog, so the dashboard says what is waiting and not only
+ * what the worker is about to do.
+ */
+async function publishBacklog(maxAttempts: number): Promise<AnalysisBacklog | null> {
+  try {
+    const backlog = await getCachedAnalysisBacklog({ maxAttempts });
+    setAiBacklog(backlog.unanalysed, backlog.failed, backlog.pending);
+    return backlog;
+  } catch (e) {
+    log(`the backlog could not be read: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
+/**
+ * What the queue is doing, for the status endpoint.
+ *
+ * The backlog is the part that was missing: the queue depth says what the
+ * worker is about to do, and this says what it is not going to do unless
+ * something puts it in the queue.
+ */
+export interface QueueState {
+  /** The policy in force. */
+  mode: string;
+  /** How many videos have never been analysed. */
+  unanalysed: number;
+  /** How many failed videos are due for another attempt. */
+  retryableFailed: number;
+  /** How many failed videos ran out of attempts. */
+  parkedFailed: number;
+  /** How many videos are waiting in the queue. */
+  pending: number;
+  /** When the oldest unanalysed video was indexed. */
+  oldestUnanalysedAt: string | null;
+  /** When the last sweep ran, and what it did. */
+  lastReconcile: { ranAt: string; queued: number; reason: string | null } | null;
+  /** True while the policy says nothing is queued automatically. */
+  manual: boolean;
+}
+
+export async function getQueueState(): Promise<QueueState> {
+  const config = await readAiConfig();
+  const backlog = await getCachedAnalysisBacklog({ maxAttempts: config.queue.maxAttempts });
+  return {
+    mode: config.queue.mode,
+    unanalysed: backlog.unanalysed,
+    retryableFailed: backlog.retryableFailed,
+    parkedFailed: backlog.parkedFailed,
+    pending: backlog.pending,
+    oldestUnanalysedAt: backlog.oldestUnanalysedAt,
+    lastReconcile: lastReconcile
+      ? { ranAt: lastReconcile.ranAt, queued: lastReconcile.queued, reason: lastReconcile.reason }
+      : null,
+    manual: config.queue.mode === "manual"
+  };
 }
 
 /** Module exports so other plugins / the server can read rate-limit state. */
@@ -635,6 +827,20 @@ async function refreshQueueDepth(): Promise<void> {
   } catch (e) {
     console.error(
       '[ai-analysis] could not read the queue depth:',
+      e instanceof Error ? e.message : String(e)
+    );
+  }
+
+  // The backlog goes with it: the queue depth says what the worker is about
+  // to do, and the backlog says what it is not going to do. Both are worth
+  // having on the dashboard — a queue that is idle with a backlog behind it
+  // is a queue that stopped without anybody noticing.
+  try {
+    const config = await readAiConfig();
+    await publishBacklog(config.queue.maxAttempts);
+  } catch (e) {
+    console.error(
+      '[ai-analysis] could not read the backlog:',
       e instanceof Error ? e.message : String(e)
     );
   }
@@ -1321,6 +1527,11 @@ async function tick(): Promise<void> {
   if (draining) return;
   draining = true;
   try {
+    // The library is reconciled with the queue before anything else: a video
+    // that was indexed while nothing was listening has to be in the queue
+    // before the worker can pick it up.
+    await maybeReconcile();
+
     // The depth is published before anything else, so it is fresh even
     // while the queue is paused - which is when it matters most.
     await refreshQueueDepth();
@@ -1385,8 +1596,23 @@ async function processOne(asset: IndexedVideoAsset): Promise<void> {
     await markRunning(asset.imageId);
     const result = await analyzeVideo(asset);
     if (result.status === 'failed') {
-      log(`failed: id=${asset.imageId} reason=${result.reason}`);
-      await markFailed(asset.imageId, result.reason ?? 'unknown');
+      // A failure is not a dead letter: the attempt is counted and the next
+      // one is scheduled, so the video is tried again when its backoff has
+      // elapsed — unless it has run out of attempts, in which case it is
+      // parked and waits for a human.
+      const config = await readAiConfig();
+      const attempts = await recordAttempt(asset.imageId);
+      const retryAt = config.queue.retryFailures
+        ? nextAttemptAt(attempts, config.queue)
+        : null;
+      await markFailed(asset.imageId, result.reason ?? 'unknown', {
+        attempts,
+        nextAttemptAt: retryAt,
+      });
+      log(
+        `failed: id=${asset.imageId} reason=${result.reason} attempt=${attempts}` +
+          (retryAt ? ` — retried at ${retryAt}` : ' — parked')
+      );
       // Brief backoff so we don't tight-loop on persistent failures.
       await sleep(RETRY_DELAY_MS);
     } else if (result.status === 'skipped') {

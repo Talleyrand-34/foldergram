@@ -1201,7 +1201,7 @@
       "queuedHoursAgo": "vor {n} Std. eingereiht",
       "failed": "Fehlgeschlagen",
       "failures": "wird beim nächsten Scan erneut versucht",
-      "hint": "Nutze die Schaltflächen je Ordner oder je Beitrag, um weitere Videos einzureihen. Automatisches Einreihen ist standardmäßig aus.",
+      "hint": "Die Warteschlange folgt der Bibliothek: Ein neues Video wird beim Indizieren analysiert, und der Abgleich holt nach, was liegengeblieben ist. Nutze die Schaltflächen je Ordner oder je Beitrag, um mehr einzureihen.",
       "error": "Der KI-Status konnte nicht geladen werden.",
       "queueRunning": "Die Warteschlange arbeitet",
       "queuePaused": "Die Warteschlange ist angehalten",
@@ -1434,7 +1434,28 @@
       "stagesHint": "Jede Stufe wählt Anbieter und Modell aus der Liste, die der Anbieter ausweist. Ein falsch getipptes Modell kann die Warteschlange daher nicht anhalten.",
       "stageVisionHint": "beschreibt die Einzelbilder und schreibt die Zusammenfassung",
       "stageAudioHint": "transkribiert das Audio",
-      "modelPlaceholder": "Modell auswählen"
+      "modelPlaceholder": "Modell auswählen",
+      "queue": "Die Warteschlange",
+      "queueHint": "Die Warteschlange folgt der Bibliothek: Ein Video wird beim Indizieren analysiert, und der Abgleich holt nach, was liegengeblieben ist. Im manuellen Modus wird nichts von selbst eingereiht.",
+      "queueMode": "Modus",
+      "queueModeAuto": "Der Bibliothek folgen",
+      "queueModeManual": "Manuell (von Hand einreihen)",
+      "queueModeBackfill": "Der Bibliothek folgen, beim Start alles durchgehen",
+      "reconcileInterval": "Alle (Min.) durchgehen",
+      "reconcileBatch": "Videos pro Durchgang",
+      "maxAttempts": "Versuche",
+      "retryFailures": "Ein fehlgeschlagenes Video erneut versuchen"
+    },
+    "backlog": {
+      "title": "Die Warteschlange ist im Rückstand",
+      "unanalyzed": "{n} Video(s) wurden noch nie analysiert.",
+      "retries": "{n} Fehler warten auf ihren neuen Versuch",
+      "parked": "{n} Fehler haben die Versuche aufgebraucht und brauchen einen Menschen",
+      "mode": "Die Warteschlange läuft im Modus „{mode}“.",
+      "agedJustNow": "das älteste wurde gerade indiziert",
+      "agedMinutes": "das älteste wurde vor {n} min indiziert",
+      "agedHours": "das älteste wurde vor {n} h indiziert",
+      "agedDays": "das älteste wurde vor {n} d indiziert"
     }
   },
   "instagramSync": {

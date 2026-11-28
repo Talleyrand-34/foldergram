@@ -13,7 +13,7 @@ scanner-service indexes a video
 plugin host fires "video.indexed"
         │
         ▼
-this plugin marks the row pending
+this plugin marks the row pending  (only when the queue is not manual)
         │
         ▼
 background worker picks it up (one at a time)
@@ -31,6 +31,11 @@ canonicalize the domains (laya) — optional
         ▼
 store {summary, domains[], tags[], transcript, ...} on the images row
 ```
+
+The reconciler runs beside it and asks the library the question the hook
+cannot: *which videos have never been analysed?* Whatever it finds is put in
+the queue, so the queue keeps up with the library even when the hook missed
+something.
 
 ## Providers and pipeline configuration
 
@@ -305,11 +310,42 @@ existing deployment keeps working unchanged:
 | `AI_EMBED_MODEL` | `ollama/bge-m3:latest` | the embedding stage's model |
 | `LAYA_CLASSIFIER_URL` | *(empty)* | the laya-decisions service, e.g. `http://198.51.100.31:11123` |
 | `AI_ANALYSIS_ENABLED` | `1` | `0` disables the plugin entirely |
-| `AI_ANALYSIS_AUTO_QUEUE` | `0` | `1` subscribes to the `video.indexed` hook (not recommended) |
-| `AI_ANALYSIS_AUTO_BACKFILL` | `0` | `1` queues every unanalyzed video at boot |
 | `AI_ANALYSIS_TMP` | `/tmp/ai-analysis` | the scratch directory |
 
 Once the configuration is saved in the UI, the UI is the source of truth.
+
+`AI_ANALYSIS_AUTO_QUEUE` and `AI_ANALYSIS_AUTO_BACKFILL` are still read, but
+only as the **seed** of the queue's mode on a fresh install. The mode itself
+is a setting (see below), so it is visible in the settings page and takes
+effect without a restart.
+
+## The queue
+
+What the queue does with a video nobody has analysed yet is a setting, not an
+environment variable. It lives in `config.queue` and is edited in **AI
+settings → The queue**.
+
+| mode | what it does |
+|---|---|
+| `manual` | nothing is queued by itself; the operator asks, per video or per folder |
+| `auto` | a video is queued when it is indexed, and the reconciler keeps the queue in step with the library |
+| `backfill` | `auto`, plus the whole library is swept at boot |
+
+The reconciler is the safety net under the `video.indexed` hook: every so
+often it asks the library which videos have never been analysed and puts a
+bounded batch of them in the queue. It is what catches the videos the hook
+missed — the plugin was down, the process restarted mid-scan, the file came
+from another plugin.
+
+A failed analysis is not a dead letter: the video is tried again after a
+backoff, up to `maxAttempts`. After that it is parked, with its error, and
+waits for a human.
+
+`GET /api/plugins/ai-analysis/status` says all of this: how much of the
+library has never been analysed, how many failures are waiting for a retry,
+how many are parked, and which mode the queue is in. A queue that is idle
+with a backlog behind it says so, instead of looking like a queue that is
+merely busy.
 
 ### API
 
@@ -319,6 +355,8 @@ Once the configuration is saved in the UI, the UI is the source of truth.
 | `POST` | `/api/plugins/ai-analysis/config` | change the configuration |
 | `POST` | `/api/plugins/ai-analysis/config/test` | probe a provider — even an unsaved one |
 | `GET` | `/api/plugins/ai-analysis/providers/{id}/models` | the models a saved provider offers |
+| `GET` | `/api/plugins/ai-analysis/status` | the progress, the worker state and the backlog |
+| `POST` | `/api/plugins/ai-analysis/auto-backfill` | queue everything the library still needs |
 
 `POST /config/test` calls `GET {baseUrl}/models`. A `200` means the endpoint
 is reachable and the key was accepted; the response lists the models it

@@ -52,6 +52,36 @@
       </p>
     </div>
 
+    <!--
+      The backlog: what the queue is NOT doing.
+
+      An idle queue with a backlog behind it is a queue that stopped without
+      anybody noticing, so it is said in plain words. This is the panel that
+      would have shown the nine silent days.
+    -->
+    <div
+      v-if="backlogSize > 0"
+      class="px-3 py-2 rounded-[0.55rem] border border-[rgba(214,48,49,0.32)] text-[0.84rem] bg-[rgba(214,48,49,0.06)]"
+    >
+      <p class="m-0 flex items-center gap-[0.5rem] text-[#b42318]">
+        <span class="i-fluent-alert-16-filled w-[1rem] h-[1rem]" aria-hidden="true" />
+        <span class="font-semibold">{{ t('ai.backlog.title') }}</span>
+      </p>
+      <p class="m-0 mt-[0.25rem] text-[0.8rem]">
+        {{ t('ai.backlog.unanalyzed', { n: unanalysedCount }) }}
+        <span v-if="retryableFailedCount > 0" class="text-muted">
+          · {{ t('ai.backlog.retries', { n: retryableFailedCount }) }}
+        </span>
+        <span v-if="parkedFailedCount > 0" class="text-muted">
+          · {{ t('ai.backlog.parked', { n: parkedFailedCount }) }}
+        </span>
+      </p>
+      <p class="m-0 mt-[0.25rem] text-[0.78rem] text-muted">
+        {{ t('ai.backlog.mode', { mode: queueMode }) }}
+        <span v-if="oldestUnanalysedRelative">· {{ oldestUnanalysedRelative }}</span>
+      </p>
+    </div>
+
     <!-- Whether the queue is working, and the button that stops it. -->
     <div
       class="flex items-center gap-[0.5rem] flex-wrap px-3 py-2 rounded-[0.55rem] border border-border bg-surface-alt"
@@ -237,6 +267,34 @@ async function runBackfill() {
 function count(key: string): number {
   return status.value?.byStatus[key] ?? 0;
 }
+
+/** The policy the queue is running under. */
+const queueMode = computed(() => status.value?.queue?.mode ?? 'auto');
+
+/** The videos nobody has analysed yet. */
+const unanalysedCount = computed(() => status.value?.queue?.unanalysed ?? count('unanalyzed'));
+
+/** The failed videos that will be tried again on their own. */
+const retryableFailedCount = computed(() => status.value?.queue?.retryableFailed ?? 0);
+
+/** The failed videos that ran out of attempts and wait for a human. */
+const parkedFailedCount = computed(() => status.value?.queue?.parkedFailed ?? 0);
+
+/** How much of the library is waiting for an analysis. */
+const backlogSize = computed(() => unanalysedCount.value + retryableFailedCount.value);
+
+/** When the oldest video nobody has analysed was indexed. */
+const oldestUnanalysedRelative = computed(() => {
+  const iso = status.value?.queue?.oldestUnanalysedAt;
+  if (!iso) return null;
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return null;
+  const diffSec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (diffSec < 60) return t('ai.backlog.agedJustNow');
+  if (diffSec < 3600) return t('ai.backlog.agedMinutes', { n: Math.floor(diffSec / 60) });
+  if (diffSec < 86400) return t('ai.backlog.agedHours', { n: Math.floor(diffSec / 3600) });
+  return t('ai.backlog.agedDays', { n: Math.floor(diffSec / 86400) });
+});
 
 const pendingTotal = computed(() => {
   if (!status.value) return 0;

@@ -35,6 +35,34 @@ export interface AiStatusSummary {
   oldestPendingAt: string | null;
   /** The state of the worker that analyses the queue. */
   worker?: AiWorkerState;
+  /** What the queue is doing, and what it is not going to do. */
+  queue?: AiQueueState | null;
+}
+
+/**
+ * What the queue is doing, and what it is not going to do.
+ *
+ * The backlog is the part that was missing: the counters say what the worker
+ * has done, and this says how much of the library is still waiting — so a
+ * queue that went idle can never look like a queue that is merely busy.
+ */
+export interface AiQueueState {
+  /** The policy in force: `manual`, `auto` or `backfill`. */
+  mode: string;
+  /** How many videos have never been analysed. */
+  unanalysed: number;
+  /** How many failed videos are due for another attempt. */
+  retryableFailed: number;
+  /** How many failed videos ran out of attempts. */
+  parkedFailed: number;
+  /** How many videos are waiting in the queue. */
+  pending: number;
+  /** When the oldest unanalysed video was indexed. */
+  oldestUnanalysedAt: string | null;
+  /** When the last sweep ran, and what it did. */
+  lastReconcile: { ranAt: string; queued: number; reason: string | null } | null;
+  /** True while the policy says nothing is queued automatically. */
+  manual: boolean;
 }
 
 /** Why the queue is stopped, and whether an operator has to lift it. */
@@ -397,6 +425,27 @@ export interface AiUsageStatus {
   blocked: boolean;
 }
 
+/**
+ * What the queue does, and how it behaves when an analysis fails.
+ *
+ * `manual` queues nothing by itself, `auto` queues a video when it is
+ * indexed and keeps the queue in step with the library, and `backfill` also
+ * sweeps the whole library at boot.
+ */
+export interface AiQueueConfig {
+  mode: 'manual' | 'auto' | 'backfill';
+  /** How often the reconciler sweeps the library, in minutes. */
+  reconcileIntervalMinutes: number;
+  /** How many videos one sweep may queue. */
+  reconcileBatchSize: number;
+  /** Whether a failed video is tried again. */
+  retryFailures: boolean;
+  /** How many attempts a video gets before it is parked. */
+  maxAttempts: number;
+  /** The wait between the attempts, in minutes. */
+  retryBackoffMinutes: number[];
+}
+
 export interface AiAnalysisConfig {
   providers: AiProviderView[];
   stages: {
@@ -406,6 +455,8 @@ export interface AiAnalysisConfig {
     canonicalizer: AiCanonicalizerStage;
   };
   pipeline: AiPipelineConfig;
+  /** What the queue does, and how it behaves when an analysis fails. */
+  queue: AiQueueConfig;
 }
 
 export interface AiConfigResponse {
@@ -886,6 +937,8 @@ export async function saveAiConfig(patch: {
   removeProviders?: string[];
   stages?: Partial<AiAnalysisConfig['stages']>;
   pipeline?: Partial<AiPipelineConfig>;
+  /** What the queue does, and how it behaves when an analysis fails. */
+  queue?: Partial<AiQueueConfig>;
 }): Promise<AiConfigResponse> {
   return await requestJson<AiConfigResponse>('/api/plugins/ai-analysis/config', {
     method: 'POST',

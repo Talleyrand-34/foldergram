@@ -1201,7 +1201,7 @@
       "queuedHoursAgo": "queued {n} h ago",
       "failed": "Failed",
       "failures": "will retry on next scan",
-      "hint": "Use the per-folder or per-post buttons to enqueue more videos. Auto-queue is off by default.",
+      "hint": "The queue follows the library: a new video is analysed when it is indexed, and the reconciler picks up whatever was missed. Use the per-folder or per-post buttons to queue more.",
       "error": "Could not load AI status.",
       "queueRunning": "The queue is working",
       "queuePaused": "The queue is stopped",
@@ -1434,7 +1434,28 @@
       "stagesHint": "Every stage picks a provider and a model from the list the provider advertises, so a mistyped model cannot stop the queue.",
       "stageVisionHint": "describes the frames and writes the summary",
       "stageAudioHint": "transcribes the audio",
-      "modelPlaceholder": "pick a model"
+      "modelPlaceholder": "pick a model",
+      "queue": "The queue",
+      "queueHint": "The queue follows the library: a video is analysed when it is indexed, and the reconciler picks up whatever was missed. In manual mode nothing is queued by itself.",
+      "queueMode": "Mode",
+      "queueModeAuto": "Follow the library",
+      "queueModeManual": "Manual (queue by hand)",
+      "queueModeBackfill": "Follow the library, sweep it all at boot",
+      "reconcileInterval": "Sweep every (min)",
+      "reconcileBatch": "Videos per sweep",
+      "maxAttempts": "Attempts",
+      "retryFailures": "Try a failed video again"
+    },
+    "backlog": {
+      "title": "The queue is behind",
+      "unanalyzed": "{n} video(s) have never been analysed.",
+      "retries": "{n} failure(s) are waiting for their retry",
+      "parked": "{n} failure(s) ran out of attempts and need a human",
+      "mode": "The queue is in \"{mode}\" mode.",
+      "agedJustNow": "the oldest one was indexed just now",
+      "agedMinutes": "the oldest one was indexed {n} min ago",
+      "agedHours": "the oldest one was indexed {n} h ago",
+      "agedDays": "the oldest one was indexed {n} d ago"
     }
   },
   "instagramSync": {

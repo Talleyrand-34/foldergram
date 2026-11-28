@@ -26,6 +26,7 @@ import {
   type AiAnalysisConfig,
   type AiProvider,
   type AiProviderUsageLimits,
+  type AiQueueMode,
   type AiSmartUsageLimits
 } from "./config.js";
 
@@ -114,8 +115,27 @@ export function seedFromEnv(): AiAnalysisConfig {
         ...base.stages.canonicalizer,
         url: (process.env.LAYA_CLASSIFIER_URL ?? "").trim().replace(/\/+$/, "")
       }
-    }
+    },
+    queue: { ...base.queue, mode: queueModeFromEnv(base.queue.mode) }
   });
+}
+
+/**
+ * The queue's mode, as the environment says it.
+ *
+ * The two variables the plugin used to read are still honoured, so a
+ * deployment that set them keeps the behaviour it had. The variables are
+ * only a seed: the setting itself lives in the configuration, where it is
+ * visible and can be changed.
+ */
+export function queueModeFromEnv(fallback: AiQueueMode): AiQueueMode {
+  const backfill = process.env.AI_ANALYSIS_AUTO_BACKFILL === "1";
+  if (backfill) return "backfill";
+  if (process.env.AI_ANALYSIS_AUTO_QUEUE === "1") return "auto";
+  if (process.env.AI_ANALYSIS_AUTO_QUEUE === "0" || process.env.AI_ANALYSIS_AUTO_BACKFILL === "0") {
+    return fallback;
+  }
+  return fallback;
 }
 
 /**
@@ -216,6 +236,8 @@ export interface AiConfigView {
   providers: AiProviderView[];
   stages: AiAnalysisConfig["stages"];
   pipeline: AiAnalysisConfig["pipeline"];
+  /** What the queue does, and how it behaves when an analysis fails. */
+  queue: AiAnalysisConfig["queue"];
 }
 
 /** Mask an API key: keep the last four characters, hide the rest. */
@@ -258,6 +280,7 @@ export function toConfigView(config: AiAnalysisConfig): AiConfigView {
       apiKeyMasked: maskApiKey(provider.apiKey)
     })),
     stages: config.stages,
-    pipeline: config.pipeline
+    pipeline: config.pipeline,
+    queue: config.queue
   };
 }

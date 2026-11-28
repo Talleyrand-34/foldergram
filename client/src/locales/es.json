@@ -1201,7 +1201,7 @@
       "queuedHoursAgo": "en cola hace {n} h",
       "failed": "Fallidos",
       "failures": "se reintentarán en el próximo escaneo",
-      "hint": "Usa los botones por carpeta o por publicación para encolar más videos. El auto-queue está desactivado por defecto.",
+      "hint": "La cola sigue a la biblioteca: un video nuevo se analiza cuando se indexa, y el reconciliador recoge lo que se quedó atrás. Usa los botones por carpeta o por publicación para encolar más.",
       "error": "No se pudo cargar el estado de IA.",
       "queueRunning": "La cola está trabajando",
       "queuePaused": "La cola está parada",
@@ -1434,7 +1434,28 @@
       "stagesHint": "Cada etapa elige un proveedor y un modelo de la lista que anuncia el proveedor, así un modelo mal escrito no puede parar la cola.",
       "stageVisionHint": "describe los fotogramas y escribe el resumen",
       "stageAudioHint": "transcribe el audio",
-      "modelPlaceholder": "elige un modelo"
+      "modelPlaceholder": "elige un modelo",
+      "queue": "La cola",
+      "queueHint": "La cola sigue a la biblioteca: un video se analiza cuando se indexa, y el reconciliador recoge lo que se quedó atrás. En el modo manual nada se encola solo.",
+      "queueMode": "Modo",
+      "queueModeAuto": "Seguir la biblioteca",
+      "queueModeManual": "Manual (encolar a mano)",
+      "queueModeBackfill": "Seguir la biblioteca, barrerla entera al arrancar",
+      "reconcileInterval": "Barrer cada (min)",
+      "reconcileBatch": "Videos por barrido",
+      "maxAttempts": "Intentos",
+      "retryFailures": "Reintentar un video que falló"
+    },
+    "backlog": {
+      "title": "La cola está atrasada",
+      "unanalyzed": "{n} video(s) nunca se han analizado.",
+      "retries": "{n} fallo(s) esperan su reintento",
+      "parked": "{n} fallo(s) agotaron los intentos y necesitan a una persona",
+      "mode": "La cola está en modo «{mode}».",
+      "agedJustNow": "el más antiguo se indexó ahora mismo",
+      "agedMinutes": "el más antiguo se indexó hace {n} min",
+      "agedHours": "el más antiguo se indexó hace {n} h",
+      "agedDays": "el más antiguo se indexó hace {n} d"
     }
   },
   "instagramSync": {

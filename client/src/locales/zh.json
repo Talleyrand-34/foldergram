@@ -1201,7 +1201,7 @@
       "queuedHoursAgo": "{n} 小时前排队",
       "failed": "失败",
       "failures": "将在下次扫描时重试",
-      "hint": "使用每个文件夹或每个帖子的按钮将更多视频加入队列。默认禁用自动排队。",
+      "hint": "队列会跟随媒体库：新视频在索引后即被分析，协调器会补上遗漏的部分。使用每个文件夹或每个帖子的按钮可以加入更多。",
       "error": "无法加载 AI 状态。",
       "queueRunning": "队列正在工作",
       "queuePaused": "队列已停止",
@@ -1434,7 +1434,28 @@
       "stagesHint": "每个阶段都从服务商公布的列表中选择服务商和模型，因此写错模型名不会让队列停摆。",
       "stageVisionHint": "描述画面并生成摘要",
       "stageAudioHint": "转录音频",
-      "modelPlaceholder": "选择模型"
+      "modelPlaceholder": "选择模型",
+      "queue": "队列",
+      "queueHint": "队列会跟随媒体库：视频在索引后即被分析，协调器会补上遗漏的部分。在手动模式下不会自动排队。",
+      "queueMode": "模式",
+      "queueModeAuto": "跟随媒体库",
+      "queueModeManual": "手动（自行排队）",
+      "queueModeBackfill": "跟随媒体库，启动时扫一遍全部",
+      "reconcileInterval": "扫描间隔（分钟）",
+      "reconcileBatch": "每次扫描的视频数",
+      "maxAttempts": "尝试次数",
+      "retryFailures": "重试失败的视频"
+    },
+    "backlog": {
+      "title": "队列落后了",
+      "unanalyzed": "有 {n} 个视频从未分析过。",
+      "retries": "{n} 个失败正在等待重试",
+      "parked": "{n} 个失败已用完重试次数，需要人工处理",
+      "mode": "队列处于“{mode}”模式。",
+      "agedJustNow": "最早的一个刚刚被索引",
+      "agedMinutes": "最早的一个在 {n} 分钟前被索引",
+      "agedHours": "最早的一个在 {n} 小时前被索引",
+      "agedDays": "最早的一个在 {n} 天前被索引"
     }
   },
   "instagramSync": {

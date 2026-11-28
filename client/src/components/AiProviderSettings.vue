@@ -729,6 +729,70 @@
       </div>
     </div>
 
+    <!-- ---------- the queue ---------- -->
+    <div class="flex flex-col gap-3">
+      <h3 class="m-0 text-[0.95rem]">{{ t('ai.config.queue') }}</h3>
+      <p class="m-0 text-[0.8rem] text-muted">{{ t('ai.config.queueHint') }}</p>
+
+      <div class="grid gap-2 px-3 py-3 rounded-[0.55rem] border border-border bg-surface-alt">
+        <div class="grid gap-2 sm:grid-cols-4 items-end">
+          <label class="flex flex-col gap-1">
+            <span class="text-[0.7rem] font-bold tracking-[0.06em] text-muted uppercase">
+              {{ t('ai.config.queueMode') }}
+            </span>
+            <select
+              v-model="queue.mode"
+              class="px-2.5 py-[0.4rem] text-[0.85rem] bg-surface border border-border rounded text-text"
+            >
+              <option value="auto">{{ t('ai.config.queueModeAuto') }}</option>
+              <option value="manual">{{ t('ai.config.queueModeManual') }}</option>
+              <option value="backfill">{{ t('ai.config.queueModeBackfill') }}</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-[0.7rem] font-bold tracking-[0.06em] text-muted uppercase">
+              {{ t('ai.config.reconcileInterval') }}
+            </span>
+            <input
+              v-model.number="queue.reconcileIntervalMinutes"
+              type="number"
+              min="1"
+              class="px-2.5 py-[0.4rem] text-[0.85rem] tabular-nums bg-surface border border-border rounded text-text"
+            />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-[0.7rem] font-bold tracking-[0.06em] text-muted uppercase">
+              {{ t('ai.config.reconcileBatch') }}
+            </span>
+            <input
+              v-model.number="queue.reconcileBatchSize"
+              type="number"
+              min="1"
+              class="px-2.5 py-[0.4rem] text-[0.85rem] tabular-nums bg-surface border border-border rounded text-text"
+            />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-[0.7rem] font-bold tracking-[0.06em] text-muted uppercase">
+              {{ t('ai.config.maxAttempts') }}
+            </span>
+            <input
+              v-model.number="queue.maxAttempts"
+              type="number"
+              min="1"
+              class="px-2.5 py-[0.4rem] text-[0.85rem] tabular-nums bg-surface border border-border rounded text-text"
+            />
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <label class="inline-flex items-center gap-[0.4rem] text-[0.82rem] cursor-pointer">
+            <input v-model="queue.retryFailures" type="checkbox" class="accent-current" />
+            <span>{{ t('ai.config.retryFailures') }}</span>
+          </label>
+          <span class="text-[0.75rem] text-muted">{{ t('ai.config.queueHint') }}</span>
+        </div>
+      </div>
+    </div>
+
     <!-- ---------- domain canonicalization ---------- -->
     <div class="flex flex-col gap-3">
       <div class="flex items-center justify-between gap-3">
@@ -930,6 +994,23 @@ const pipeline = reactive({
   maxDurationSeconds: 0,
 });
 
+/**
+ * What the queue does.
+ *
+ * It used to be an environment variable, which meant the decision that
+ * decides whether the library is ever analysed was made in a place nobody
+ * looks — and the library grew and nothing was analysed, and every signal
+ * said it was fine.
+ */
+const queue = reactive({
+  mode: 'auto' as 'manual' | 'auto' | 'backfill',
+  reconcileIntervalMinutes: 15,
+  reconcileBatchSize: 200,
+  retryFailures: true,
+  maxAttempts: 3,
+  retryBackoffMinutes: [5, 30] as number[],
+});
+
 
 
 /** Token counts, abbreviated. */
@@ -1006,6 +1087,15 @@ function applyConfig(config: AiAnalysisConfig) {
   pipeline.updateKnowledgeGraph = config.pipeline.updateKnowledgeGraph;
   pipeline.minDurationSeconds = config.pipeline.minDurationSeconds;
   pipeline.maxDurationSeconds = config.pipeline.maxDurationSeconds;
+
+  if (config.queue) {
+    queue.mode = config.queue.mode;
+    queue.reconcileIntervalMinutes = config.queue.reconcileIntervalMinutes;
+    queue.reconcileBatchSize = config.queue.reconcileBatchSize;
+    queue.retryFailures = config.queue.retryFailures;
+    queue.maxAttempts = config.queue.maxAttempts;
+    queue.retryBackoffMinutes = [...config.queue.retryBackoffMinutes];
+  }
 
 
 
@@ -1239,6 +1329,7 @@ async function save() {
         canonicalizer: { ...stages.canonicalizer },
       },
       pipeline: { ...pipeline, framePositions: [...pipeline.framePositions] },
+      queue: { ...queue, retryBackoffMinutes: [...queue.retryBackoffMinutes] },
     });
     applyConfig(result.config);
     configErrors.value = result.errors ?? [];

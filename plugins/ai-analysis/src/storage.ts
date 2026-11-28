@@ -84,8 +84,11 @@ export async function saveAnalysis(
   ];
   const sql = `UPDATE images SET ${COLUMNS.split(", ")
     .map((c) => `${c} = ?`)
-    .join(", ")} WHERE id = ?`;
+    .join(", ")}, ai_attempts = 0, ai_next_attempt_at = NULL WHERE id = ?`;
   await run(sql, params);
+
+  // The counts of the backlog just moved.
+  await invalidateAnalysisBacklog();
 }
 
 /**
@@ -157,12 +160,44 @@ export async function saveFrameQuality(
   );
 }
 
-/** Mark a video as failed with an error message. */
-export async function markFailed(imageId: number, error: string): Promise<void> {
+/**
+ * Mark a video as failed with an error message.
+ *
+ * The attempt bookkeeping comes with it: how many times the video has been
+ * tried, and when it may be tried again. A failure that is not scheduled for
+ * another attempt is a dead letter — nothing else would ever pick it up —
+ * so the two always travel together.
+ */
+export async function markFailed(
+  imageId: number,
+  error: string,
+  options: { attempts?: number | null; nextAttemptAt?: string | null } = {},
+): Promise<void> {
+  const attempts = Number.isFinite(options.attempts) ? Math.max(0, Math.floor(options.attempts as number)) : null;
+  const nextAttemptAt = options.nextAttemptAt ?? null;
   await run(
-    `UPDATE images SET ai_status = ?, ai_error = ?, ai_analyzed_at = ? WHERE id = ?`,
-    ["failed", error.slice(0, 1000), new Date().toISOString(), imageId],
+    `UPDATE images SET ai_status = ?, ai_error = ?, ai_analyzed_at = ?,
+       ai_attempts = COALESCE(?, ai_attempts), ai_next_attempt_at = ?
+     WHERE id = ?`,
+    ["failed", error.slice(0, 1000), new Date().toISOString(), attempts, nextAttemptAt, imageId],
   );
+
+  // The counts of the backlog just moved.
+  await invalidateAnalysisBacklog();
+}
+
+/**
+ * Count one more attempt of a video and say how many it has had.
+ *
+ * The count is what the backoff is measured against, and what the maximum
+ * number of attempts is compared with.
+ */
+export async function recordAttempt(imageId: number): Promise<number> {
+  await run(`UPDATE images SET ai_attempts = ai_attempts + 1 WHERE id = ?`, [imageId]);
+  const row = (await get(`SELECT ai_attempts FROM images WHERE id = ?`, [imageId])) as
+    | { ai_attempts: number | null }
+    | undefined;
+  return Number(row?.ai_attempts ?? 1);
 }
 
 /** Mark a video as skipped (e.g. zero duration). */
@@ -198,8 +233,8 @@ export async function markPendingIfFresh(
   }
 
   await run(
-    `UPDATE images SET ai_status = ?, ai_error = NULL WHERE id = ?`,
-    ["pending", imageId],
+    `UPDATE images SET ai_status = ?, ai_error = NULL, ai_queued_at = ? WHERE id = ?`,
+    ["pending", new Date().toISOString(), imageId],
   );
   return true;
 }
@@ -218,7 +253,8 @@ export async function markRunning(imageId: number): Promise<void> {
  * direct reset — markPendingIfFresh() refuses to move a 'running' row.
  */
 export async function resetToPending(imageId: number): Promise<void> {
-  await run(`UPDATE images SET ai_status = 'pending', ai_error = NULL WHERE id = ?`, [imageId]);
+  await run(`UPDATE images SET ai_status = 'pending', ai_error = NULL, ai_queued_at = ? WHERE id = ?`,
+    [new Date().toISOString(), imageId]);
 }
 
 /**
@@ -257,15 +293,15 @@ export async function reclaimStuckVideos(
       ? ` AND id NOT IN (${excludeImageIds.map(() => "?").join(", ")})`
       : "";
   const running = await run(
-    `UPDATE images SET ai_status = 'pending', ai_error = NULL
+    `UPDATE images SET ai_status = 'pending', ai_error = NULL, ai_queued_at = ?
      WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'running'${excludeClause}`,
-    [...excludeImageIds],
+    [new Date().toISOString(), ...excludeImageIds],
   );
   const upstreamFailed = await run(
-    `UPDATE images SET ai_status = 'pending', ai_error = NULL
+    `UPDATE images SET ai_status = 'pending', ai_error = NULL, ai_queued_at = ?
      WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'failed'
        AND (${UPSTREAM_ERROR_PATTERNS.map(() => "ai_error LIKE ?").join(" OR ")})${excludeClause}`,
-    [...UPSTREAM_ERROR_PATTERNS, ...excludeImageIds],
+    [new Date().toISOString(), ...UPSTREAM_ERROR_PATTERNS, ...excludeImageIds],
   );
   const count = (result: unknown): number => {
     if (
@@ -323,8 +359,9 @@ export async function markAllPendingInFolder(
     // but `IN (?, ?, ...)` works for both drivers via the standard query helper.
     const placeholders = idsToMark.map(() => "?").join(", ");
     const result = await run(
-      `UPDATE images SET ai_status = 'pending', ai_error = NULL WHERE id IN (${placeholders})`,
-      idsToMark,
+      `UPDATE images SET ai_status = 'pending', ai_error = NULL, ai_queued_at = ?
+       WHERE id IN (${placeholders})`,
+      [new Date().toISOString(), ...idsToMark],
     );
     // `run` returns a QueryResult-like object; rowCount is in different fields per driver.
     const resultAny = result as { rowsAffected?: number; rowCount?: number };
@@ -731,7 +768,7 @@ export async function getDistinctLanguages(limit = 50): Promise<string[]> {
   const rows = (await all(
     `SELECT ai_language AS language, COUNT(*) AS n
      FROM images
-     WHERE media_type::text = 'video' AND is_deleted = 0
+     WHERE media_type = 'video' AND is_deleted = 0
        AND ai_language IS NOT NULL AND ai_language <> ''
      GROUP BY ai_language
      ORDER BY n DESC, ai_language ASC
@@ -792,7 +829,7 @@ export async function renameDomain(oldName: string, newName: string): Promise<bo
   await run(
     `UPDATE images
      SET ai_domains = REPLACE(ai_domains, '"' || ? || '"', '"' || ? || '"')
-     WHERE media_type::text = 'video' AND is_deleted = 0
+     WHERE media_type = 'video' AND is_deleted = 0
        AND ai_domains LIKE '%"' || ? || '"%'`,
     [oldD, newD, oldD],
   );
@@ -818,7 +855,7 @@ export async function deleteDomain(name: string): Promise<boolean> {
   await run(
     `UPDATE images
      SET ai_domains = REPLACE(ai_domains, '"' || ? || '"', '')
-     WHERE media_type::text = 'video' AND is_deleted = 0
+     WHERE media_type = 'video' AND is_deleted = 0
        AND ai_domains LIKE '%"' || ? || '"%'`,
     [d, d],
   );
@@ -858,7 +895,7 @@ export async function getFoldersWithRollup(
        folders.video_count   AS video_count,
        (SELECT COUNT(*) FROM images
           WHERE images.folder_id = folders.id
-            AND images.media_type::text = 'video'
+            AND images.media_type = 'video'
             AND images.is_deleted = 0
             AND images.ai_status::text = 'ok') AS analyzed_count,
        CASE WHEN ai_folder_rollup.folder_id IS NULL THEN 0 ELSE 1 END AS has_rollup,
@@ -932,7 +969,7 @@ export async function getDistinctFolderIdsWithPendingOrUnanalyzedVideos(): Promi
   const rows = (await all(
     `SELECT DISTINCT folder_id
      FROM images
-     WHERE media_type::text = 'video' AND is_deleted = 0
+     WHERE media_type = 'video' AND is_deleted = 0
        AND (ai_status IS NULL OR ai_status = 'failed')`,
   )) as Array<{ folder_id: number }>;
   return rows.map((r) => r.folder_id);
@@ -947,13 +984,232 @@ export async function getDistinctFolderIdsWithPendingOrUnanalyzedVideos(): Promi
 export async function markFolderUnanalyzedAsPending(folderId: number): Promise<number> {
   const r = (await run(
     `UPDATE images
-     SET ai_status = 'pending', ai_error = NULL
+     SET ai_status = 'pending', ai_error = NULL, ai_queued_at = ?
      WHERE folder_id = ?
-       AND media_type::text = 'video' AND is_deleted = 0
+       AND media_type = 'video' AND is_deleted = 0
        AND (ai_status IS NULL OR ai_status = 'failed')`,
-    [folderId],
+    [new Date().toISOString(), folderId],
   )) as { rowCount?: number; rowsAffected?: number };
   return r.rowCount ?? r.rowsAffected ?? 0;
+}
+
+/**
+ * What is still waiting to be analysed.
+ *
+ * This is the number the whole fix turns on. The queue depth says what the
+ * worker is about to do; the backlog says what it is *not* going to do
+ * unless something puts it in the queue — the videos nobody has analysed
+ * yet, the failures that are waiting for their retry, and the ones that ran
+ * out of attempts.
+ */
+export interface AnalysisBacklog {
+  /** Every video of the library that is not deleted. */
+  total: number;
+  /** Videos nobody has analysed yet. */
+  unanalysed: number;
+  /** Videos waiting in the queue. */
+  pending: number;
+  /** Videos being analysed right now. */
+  running: number;
+  /** Videos analysed successfully. */
+  ok: number;
+  /** Videos the analysis deliberately skipped. */
+  skipped: number;
+  /** Every failed video, parked or not. */
+  failed: number;
+  /** Failed videos that will be tried again on their own. */
+  retryableFailed: number;
+  /** Failed videos that ran out of attempts and wait for a human. */
+  parkedFailed: number;
+  /** When the oldest video nobody has analysed was indexed. */
+  oldestUnanalysedAt: string | null;
+}
+
+/**
+ * The backlog, read from the database.
+ *
+ * The counts come from one grouped query over the library, so they are not
+ * free — the caller that asks on every poll uses the cached version below.
+ */
+export async function getAnalysisBacklog(
+  options: { maxAttempts?: number; now?: Date } = {},
+): Promise<AnalysisBacklog> {
+  const maxAttempts = Number.isFinite(options.maxAttempts)
+    ? Math.max(0, Math.floor(options.maxAttempts as number))
+    : 0;
+  const now = options.now ?? new Date();
+  const nowIso = now.toISOString();
+
+  const rows = (await all(
+    `SELECT ai_status, COUNT(*) as n FROM images
+     WHERE media_type = 'video' AND is_deleted = 0
+     GROUP BY ai_status`,
+  )) as Array<{ ai_status: string | null; n: number }>;
+
+  const byStatus = new Map<string, number>();
+  let total = 0;
+  for (const row of rows) {
+    const key = row.ai_status ?? "unanalyzed";
+    byStatus.set(key, Number(row.n));
+    total += Number(row.n);
+  }
+
+  // The failed videos are split by whether they will be tried again: the
+  // ones whose backoff has elapsed and that still have attempts left, and
+  // the ones that are parked.
+  const failedRows = (await all(
+    `SELECT ai_attempts, ai_next_attempt_at FROM images
+     WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'failed'`,
+  )) as Array<{ ai_attempts: number | null; ai_next_attempt_at: string | null }>;
+
+  let retryableFailed = 0;
+  let parkedFailed = 0;
+  for (const row of failedRows) {
+    const attempts = Number(row.ai_attempts ?? 0);
+    const nextAt = row.ai_next_attempt_at;
+    const due = nextAt === null || nextAt <= nowIso;
+    if (attempts < maxAttempts && due) {
+      retryableFailed += 1;
+    } else {
+      parkedFailed += 1;
+    }
+  }
+
+  const oldest = (await get(
+    `SELECT MIN(created_at) as oldest FROM images
+     WHERE media_type = 'video' AND is_deleted = 0 AND ai_status IS NULL`,
+  )) as { oldest: string | null } | undefined;
+
+  return {
+    total,
+    unanalysed: byStatus.get("unanalyzed") ?? 0,
+    pending: byStatus.get("pending") ?? 0,
+    running: byStatus.get("running") ?? 0,
+    ok: byStatus.get("ok") ?? 0,
+    skipped: byStatus.get("skipped") ?? 0,
+    failed: byStatus.get("failed") ?? 0,
+    retryableFailed,
+    parkedFailed,
+    oldestUnanalysedAt: oldest?.oldest ?? null
+  };
+}
+
+/**
+ * Put the videos nobody has analysed into the queue.
+ *
+ * Bounded: the sweep works the backlog off at a steady rate instead of
+ * turning it into a spike. The ids are read first and then written, so the
+ * statement works the same on both dialects.
+ */
+export async function markUnanalysedPending(limit: number): Promise<number> {
+  if (limit <= 0) return 0;
+
+  const ids = (await all(
+    `SELECT id FROM images
+     WHERE media_type = 'video' AND is_deleted = 0 AND ai_status IS NULL
+     ORDER BY id ASC
+     LIMIT ?`,
+    [Math.floor(limit)],
+  )) as Array<{ id: number }>;
+
+  if (ids.length === 0) return 0;
+
+  const placeholders = ids.map(() => "?").join(", ");
+  const result = (await run(
+    `UPDATE images SET ai_status = 'pending', ai_error = NULL, ai_queued_at = ?
+     WHERE id IN (${placeholders})`,
+    [new Date().toISOString(), ...ids.map((row) => row.id)],
+  )) as { rowCount?: number; rowsAffected?: number };
+
+  await invalidateAnalysisBacklog();
+
+  return result.rowCount ?? result.rowsAffected ?? ids.length;
+}
+
+/**
+ * Put the failed videos whose retry is due back into the queue.
+ *
+ * A failure is only retried when its backoff has elapsed and it still has
+ * attempts left: the rest are parked, and a parked video waits for a human.
+ */
+export async function markRetryableFailedPending(
+  limit: number,
+  maxAttempts: number,
+  now: Date = new Date(),
+): Promise<number> {
+  if (limit <= 0) return 0;
+
+  const nowIso = now.toISOString();
+  const ids = (await all(
+    `SELECT id FROM images
+     WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'failed'
+       AND ai_attempts < ?
+       AND (ai_next_attempt_at IS NULL OR ai_next_attempt_at <= ?)
+     ORDER BY id ASC
+     LIMIT ?`,
+    [Math.max(0, Math.floor(maxAttempts)), nowIso, Math.floor(limit)],
+  )) as Array<{ id: number }>;
+
+  if (ids.length === 0) return 0;
+
+  const placeholders = ids.map(() => "?").join(", ");
+  const result = (await run(
+    `UPDATE images SET ai_status = 'pending', ai_error = NULL, ai_queued_at = ?
+     WHERE id IN (${placeholders})`,
+    [new Date().toISOString(), ...ids.map((row) => row.id)],
+  )) as { rowCount?: number; rowsAffected?: number };
+
+  await invalidateAnalysisBacklog();
+
+  return result.rowCount ?? result.rowsAffected ?? ids.length;
+}
+
+/**
+ * How many folders hold videos that still need an analysis.
+ *
+ * The number is what the backfill reports, and it is the size of the work
+ * the backfill is about to do.
+ */
+export async function countFoldersNeedingAnalysis(): Promise<number> {
+  const row = (await get(
+    `SELECT COUNT(DISTINCT folder_id) as n FROM images
+     WHERE media_type = 'video' AND is_deleted = 0
+       AND (ai_status IS NULL OR ai_status = 'failed')`,
+  )) as { n: number } | undefined;
+  return Number(row?.n ?? 0);
+}
+
+/** How long the backlog is kept before it is read again. */
+const BACKLOG_CACHE_TTL_MS = 30_000;
+
+/**
+ * The backlog, kept for a while.
+ *
+ * The browser polls the status every ten seconds and the worker asks for it
+ * on every tick: the counts are a scan over the whole library, so they are
+ * kept rather than read again and again.
+ */
+export async function getCachedAnalysisBacklog(
+  options: { maxAttempts?: number } = {},
+): Promise<AnalysisBacklog> {
+  const maxAttempts = Number.isFinite(options.maxAttempts)
+    ? Math.max(0, Math.floor(options.maxAttempts as number))
+    : 0;
+
+  return getCacheService().getOrLoad(
+    `ai:backlog:${maxAttempts}`,
+    BACKLOG_CACHE_TTL_MS,
+    async () => getAnalysisBacklog({ maxAttempts })
+  );
+}
+
+/**
+ * Forgets the backlog, so the next reader sees the new numbers at once.
+ *
+ * Called when the queue changes in a way the numbers cannot know about.
+ */
+export async function invalidateAnalysisBacklog(): Promise<void> {
+  await getCacheService().invalidatePrefix('ai:backlog');
 }
 
 /** Lightweight video row used by the Domain Knowledge modal. */
@@ -989,7 +1245,7 @@ export async function getVideosForDomain(
        images.ai_language    AS ai_language
      FROM images
      INNER JOIN folders ON folders.id = images.folder_id
-     WHERE images.media_type::text = 'video'
+     WHERE images.media_type = 'video'
        AND images.is_deleted = 0
        AND images.ai_domains LIKE '%"' || ? || '"%'
      ORDER BY images.ai_analyzed_at DESC NULLS LAST, images.id DESC
@@ -1195,7 +1451,7 @@ async function loadStatusSummary(): Promise<StatusSummary> {
     total += r.n;
   }
   const oldest = (await get(
-    `SELECT MIN(ai_analyzed_at) as oldest FROM images WHERE ai_status = 'pending'`,
+    `SELECT MIN(ai_queued_at) as oldest FROM images WHERE ai_status = 'pending'`,
   )) as { oldest: string | null } | undefined;
   return { totalVideos: total, byStatus, oldestPendingAt: oldest?.oldest ?? null };
 }
@@ -2537,9 +2793,9 @@ export async function markAnalysedAsPending(options: {
   const placeholders = rows.map(() => '?').join(', ');
   const result = (await run(
     `UPDATE images
-        SET ai_status = 'pending', ai_error = NULL
+        SET ai_status = 'pending', ai_error = NULL, ai_queued_at = ?
       WHERE id IN (${placeholders})`,
-    rows.map((row) => row.id)
+    [new Date().toISOString(), ...rows.map((row) => row.id)]
   )) as { rowCount?: number; rowsAffected?: number };
 
   return result.rowCount ?? result.rowsAffected ?? 0;

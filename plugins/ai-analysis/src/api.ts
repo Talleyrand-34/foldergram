@@ -3,12 +3,15 @@
  *
  * Mounted under /api/plugins/ai-analysis by the host (see server/dist/plugins/host.ts).
  *
- *   GET  /status                       — overall progress + worker pause state
+ *   GET  /status                       — overall progress + worker pause state + backlog
  *   GET  /search?q=&domain=&tag=&limit= — search analyzed videos
  *   POST /analyze/:imageId             — manually trigger analysis for one video
+ *   POST /analyze-folder/:folderId     — queue every video of a folder
+ *   POST /auto-backfill                — queue everything the library still needs
  *   POST /pause                        — admin: stop the worker from claiming work
  *   POST /resume                       — admin: start the worker again
- *   GET  /config                       — the provider + pipeline configuration
+ *   GET  /rate-limit                   — when the upstream's rate-limit window ends
+ *   GET  /config                       — the provider + pipeline + queue configuration
  *   POST /config                       — change the configuration
  *   POST /config/test                  — probe a provider before trusting it
  */
@@ -17,8 +20,11 @@ import type { PluginContext, Request, RequestHandler, Response } from "../../../
 import { databaseManager } from "../../../server/dist/db/database.js";
 import { requireCapability } from "../../../server/dist/middleware/auth-protection.js";
 import {
+  applyQueuePolicy,
   enqueueAnalysis,
   getPauseState,
+  getQueueState,
+  getRateLimitState,
   getSmartStates,
   pauseWorker,
   resumeWorker
@@ -37,6 +43,9 @@ import {
   storeContextSnapshot
 } from "./storage.js";
 import { validateAiConfig } from "./config.js";
+import {
+  backfillLibrary,
+} from "./reconciler.js";
 import {
   getRecanonicalizationState,
   runRecanonicalizationSweep
@@ -75,9 +84,59 @@ export function registerRoutes(ctx: PluginContext): void {
           const summary = await getStatusSummary();
           // The pause state rides along with the counters so the client can
           // render it from the same poll it already does.
-          res.json({ ...summary, worker: getPauseState() });
+          //
+          // The queue's state rides along too: the summary says what the
+          // worker has done, and the queue says what it is *not* going to
+          // do — the videos nobody has analysed yet and the failures that
+          // are waiting. Without it an idle queue and a busy one look the
+          // same, which is how a stopped queue goes unnoticed for days.
+          //
+          // The backlog is read on its own so a failure there costs the
+          // backlog and not the whole status: this is the panel an operator
+          // looks at when something is wrong.
+          let queue: Awaited<ReturnType<typeof getQueueState>> | null = null;
+          try {
+            queue = await getQueueState();
+          } catch (e) {
+            ctx.log(`the queue state failed: ${e instanceof Error ? e.message : String(e)}`);
+          }
+          res.json({ ...summary, worker: getPauseState(), queue });
         } catch (e) {
           ctx.log(`status failed: ${e instanceof Error ? e.message : String(e)}`);
+          res.status(500).json({ error: "internal" });
+        }
+      },
+    },
+    {
+      method: "post",
+      path: "/auto-backfill",
+      handler: adminOnly(async (_req: Request, res: Response) => {
+        try {
+          const config = await readAiConfig();
+          const result = await backfillLibrary(config.queue);
+          ctx.log(
+            `backfill: ${result.videosQueued} video(s) queued across ${result.foldersScanned} folder(s)`
+          );
+          res.json(result);
+        } catch (e) {
+          ctx.log(`backfill failed: ${e instanceof Error ? e.message : String(e)}`);
+          res.status(500).json({ error: "internal" });
+        }
+      }),
+    },
+    {
+      method: "get",
+      path: "/rate-limit",
+      handler: async (_req: Request, res: Response) => {
+        try {
+          const state = getRateLimitState();
+          res.json({
+            limitedUntil: state.limitedUntil,
+            limitedUntilIso: state.limitedUntil ? new Date(state.limitedUntil).toISOString() : null,
+            retryAfterSec: state.retryAfterSec
+          });
+        } catch (e) {
+          ctx.log(`rate-limit failed: ${e instanceof Error ? e.message : String(e)}`);
           res.status(500).json({ error: "internal" });
         }
       },
@@ -458,6 +517,10 @@ export function registerRoutes(ctx: PluginContext): void {
           const saved = await saveAiConfigPatch(req.body);
           // The limits may have changed, so the cached usage is stale.
           invalidateUsageCache();
+          // The queue's policy may have changed too: the hook is subscribed
+          // or taken off according to it, and a setting that needs a restart
+          // to take effect is a setting nobody trusts.
+          await applyQueuePolicy();
           const errors = validateAiConfig(saved);
           if (errors.length > 0) {
             // The configuration is saved even when it has problems — the
@@ -466,7 +529,7 @@ export function registerRoutes(ctx: PluginContext): void {
             ctx.log(`config saved with ${errors.length} problem(s): ${errors.join("; ")}`);
           } else {
             ctx.log(
-              `config saved: ${saved.providers.length} provider(s), every ${saved.pipeline.frameCount} frames`
+              `config saved: ${saved.providers.length} provider(s), every ${saved.pipeline.frameCount} frames, queue in "${saved.queue.mode}" mode`
             );
           }
           res.json({

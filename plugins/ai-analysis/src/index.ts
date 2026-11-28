@@ -1,21 +1,29 @@
 /**
  * AI Analysis plugin — entrypoint.
  *
- * AI parsing is OPT-IN. Rescans, library rebuilds, and automatic scans
- * never trigger AI analysis. To analyze a video, hit the per-video or
- * per-folder endpoints, or click the buttons in the UI.
+ * The queue's behaviour is a setting (config.queue), not an environment
+ * variable:
+ *
+ *   - `manual`   — nothing is queued automatically; the operator asks, per
+ *                  video or per folder.
+ *   - `auto`     — a video is queued when it is indexed, and the reconciler
+ *                  keeps the queue in step with the library.
+ *   - `backfill` — `auto`, plus the whole library is swept at boot.
+ *
+ * Whatever the mode, the status endpoint says how much of the library has
+ * not been analysed yet, so a queue that goes idle can never look like a
+ * queue that is merely busy.
  *
  *   GET  /api/plugins/ai-analysis/status                  → overall progress
  *   GET  /api/plugins/ai-analysis/search?q=...            → search analyzed videos
  *   POST /api/plugins/ai-analysis/analyze/:imageId[?force] → enqueue one video
  *   POST /api/plugins/ai-analysis/analyze-folder/:folderId[?force] → enqueue all videos in a folder
+ *   POST /api/plugins/ai-analysis/auto-backfill            → enqueue everything the library still needs
  *
- * The `video.indexed` hook fires on every scan but this plugin deliberately
- * does NOT subscribe to it. We only act when the user explicitly asks.
+ * The worker subscribes to `video.indexed` itself, and only when the policy
+ * says the queue is automatic — see worker.ts.
  *
  * Set AI_ANALYSIS_ENABLED=0 to disable the plugin entirely (worker + routes).
- * Set AI_ANALYSIS_AUTO_QUEUE=1 to subscribe to the hook (NOT recommended —
- * rescan would trigger a full re-analysis pass).
  */
 
 import { registerRoutes } from "./api.js";
@@ -63,17 +71,9 @@ const plugin: Plugin = {
       return;
     }
 
-    if (process.env.AI_ANALYSIS_AUTO_QUEUE === "1") {
-      // Opt-in: re-analyze every video as it gets indexed. Useful for
-      // initial bulk loads, NOT for normal rescans.
-      ctx.hooks.on("video.indexed", (asset) => {
-        void import("./worker.js").then((m) => m.enqueueAnalysis(asset));
-      });
-      ctx.log("auto-queue enabled via AI_ANALYSIS_AUTO_QUEUE=1 — every video.indexed will enqueue");
-    } else {
-      ctx.log("auto-queue disabled — AI parsing is opt-in per-folder or per-post");
-    }
-
+    // The worker starts the loop, subscribes the `video.indexed` hook
+    // according to the queue's policy, and runs the first sweep of the
+    // library.
     startBackgroundWorker(ctx);
     registerRoutes(ctx);
     ctx.log("ready");

@@ -219,6 +219,69 @@ export interface AiProviderUsageLimits {
   smart: AiSmartUsageLimits;
 }
 
+/**
+ * What the queue does with a video nobody has analysed yet.
+ *
+ *   - `manual`   — nothing is queued automatically. The operator asks, per
+ *                  video or per folder, and the queue only ever holds what
+ *                  was explicitly requested.
+ *   - `auto`     — a video is queued when it is indexed, and the reconciler
+ *                  keeps the queue in step with the library: whatever the
+ *                  hook missed is swept up by the next sweep.
+ *   - `backfill` — `auto`, plus the whole library is swept at boot.
+ *
+ * The mode is the difference between a queue that follows the library and a
+ * queue that waits for somebody to push it. It used to be an environment
+ * variable, which meant the decision was made in a place nobody looks: the
+ * library grew and nothing was analysed, and every signal said it was fine.
+ */
+export type AiQueueMode = "manual" | "auto" | "backfill";
+
+/**
+ * The queue's own settings.
+ *
+ * They live with the rest of the plugin's configuration, so they are visible
+ * in the settings page and survive a restart without editing a unit file.
+ */
+export interface AiQueuePolicy {
+  /** What the queue does with a video nobody has analysed yet. */
+  mode: AiQueueMode;
+  /**
+   * How often the reconciler sweeps the library, in minutes.
+   *
+   * The sweep is what keeps the queue in step with the library: it finds the
+   * videos that were indexed while nothing was listening — the plugin was
+   * down, the process was restarted mid-scan, the file arrived from another
+   * plugin — and puts them in the queue.
+   */
+  reconcileIntervalMinutes: number;
+  /**
+   * How many videos one sweep may queue.
+   *
+   * The sweep is bounded so a library that grew while nothing was listening
+   * does not turn into a spike: the backlog is worked off at a steady rate
+   * instead of all at once.
+   */
+  reconcileBatchSize: number;
+  /** Whether a failed video is tried again. */
+  retryFailures: boolean;
+  /**
+   * How many attempts a video gets before it is parked.
+   *
+   * A parked video keeps its error and waits for a human. Without the limit
+   * a video that cannot be analysed — a corrupt file, a model that cannot
+   * answer — would be retried forever.
+   */
+  maxAttempts: number;
+  /**
+   * The wait between the attempts, in minutes.
+   *
+   * The first entry is the wait after the first failure, the second after
+   * the second, and so on; the last one is used for every attempt beyond it.
+   */
+  retryBackoffMinutes: number[];
+}
+
 /** The knobs of the per-video pipeline itself. */
 export interface AiPipelineStageConfig {
   /** How many frames to sample. */
@@ -254,6 +317,8 @@ export interface AiAnalysisConfig {
     canonicalizer: AiCanonicalizerStage;
   };
   pipeline: AiPipelineStageConfig;
+  /** What the queue does, and how it behaves when an analysis fails. */
+  queue: AiQueuePolicy;
 }
 
 /** The id of the provider seeded from the environment. */
@@ -295,6 +360,18 @@ export const MAX_USAGE_LIMIT = 1_000_000_000;
 /** The shortest and longest gap between two pool readings, in minutes. */
 export const MIN_SMART_POLL_MINUTES = 1;
 export const MAX_SMART_POLL_MINUTES = 60;
+
+/** The shortest and longest gap between two sweeps of the library. */
+export const MIN_RECONCILE_INTERVAL_MINUTES = 1;
+export const MAX_RECONCILE_INTERVAL_MINUTES = 24 * 60;
+/** The fewest and the most videos one sweep may queue. */
+export const MIN_RECONCILE_BATCH_SIZE = 1;
+export const MAX_RECONCILE_BATCH_SIZE = 100_000;
+/** The fewest and the most attempts a video gets. */
+export const MIN_MAX_ATTEMPTS = 1;
+export const MAX_MAX_ATTEMPTS = 20;
+/** The longest wait between two attempts of the same video. */
+export const MAX_RETRY_BACKOFF_MINUTES = 24 * 60;
 
 /** The configuration a fresh install starts with. */
 export function defaultAiConfig(): AiAnalysisConfig {
@@ -352,7 +429,79 @@ export function defaultAiConfig(): AiAnalysisConfig {
       updateKnowledgeGraph: true,
       minDurationSeconds: 0,
       maxDurationSeconds: 0
-    }
+    },
+    queue: defaultQueuePolicy()
+  };
+}
+
+/**
+ * The queue a fresh install starts with.
+ *
+ * The mode is `auto`: a video is analysed when it is indexed, and the
+ * reconciler keeps the queue in step with the library. The manual mode is
+ * still there for an operator who pays per analysis by hand, but it is no
+ * longer the default — a queue that has to be pushed is a queue that stops
+ * without anybody noticing.
+ *
+ * The batch is small and the sweep is not frequent: the backlog of a library
+ * that grew while nothing was listening is worked off at a steady rate, and
+ * the plan's own limits are what stop it, not the queue.
+ */
+export function defaultQueuePolicy(): AiQueuePolicy {
+  return {
+    mode: "auto",
+    reconcileIntervalMinutes: 15,
+    reconcileBatchSize: 200,
+    retryFailures: true,
+    maxAttempts: 3,
+    retryBackoffMinutes: [5, 30]
+  };
+}
+
+/**
+ * Turn anything into a valid queue policy.
+ *
+ * The stored value is user input, so every field is validated rather than
+ * trusted. Nothing here throws — an unreadable value falls back to the
+ * default.
+ */
+export function normalizeQueuePolicy(raw: unknown): AiQueuePolicy {
+  const fallback = defaultQueuePolicy();
+  if (!raw || typeof raw !== "object") return fallback;
+
+  const value = raw as Partial<AiQueuePolicy>;
+
+  const mode: AiQueueMode =
+    value.mode === "manual" || value.mode === "backfill" ? value.mode : "auto";
+
+  const backoff = Array.isArray(value.retryBackoffMinutes)
+    ? value.retryBackoffMinutes
+        .map((entry) => clampInt(entry, 1, MAX_RETRY_BACKOFF_MINUTES, 1))
+        .filter((entry) => entry > 0)
+    : fallback.retryBackoffMinutes;
+
+  return {
+    mode,
+    reconcileIntervalMinutes: clampInt(
+      value.reconcileIntervalMinutes,
+      MIN_RECONCILE_INTERVAL_MINUTES,
+      MAX_RECONCILE_INTERVAL_MINUTES,
+      fallback.reconcileIntervalMinutes
+    ),
+    reconcileBatchSize: clampInt(
+      value.reconcileBatchSize,
+      MIN_RECONCILE_BATCH_SIZE,
+      MAX_RECONCILE_BATCH_SIZE,
+      fallback.reconcileBatchSize
+    ),
+    retryFailures: toBoolean(value.retryFailures, fallback.retryFailures),
+    maxAttempts: clampInt(
+      value.maxAttempts,
+      MIN_MAX_ATTEMPTS,
+      MAX_MAX_ATTEMPTS,
+      fallback.maxAttempts
+    ),
+    retryBackoffMinutes: backoff.length > 0 ? backoff : fallback.retryBackoffMinutes
   };
 }
 
@@ -663,7 +812,8 @@ export function normalizeAiConfig(raw: unknown): AiAnalysisConfig {
       ),
       minDurationSeconds: clampInt(rawPipeline.minDurationSeconds, 0, 24 * 3600, 0),
       maxDurationSeconds: clampInt(rawPipeline.maxDurationSeconds, 0, 24 * 3600, 0)
-    }
+    },
+    queue: normalizeQueuePolicy(value.queue)
   };
 }
 
@@ -843,6 +993,7 @@ export function mergeAiConfig(current: AiAnalysisConfig, patch: unknown): AiAnal
   const removed = pick<unknown[]>("removeProviders");
   const stages = (pick<Record<string, unknown>>("stages") ?? {}) as Record<string, unknown>;
   const pipeline = (pick<Record<string, unknown>>("pipeline") ?? {}) as Record<string, unknown>;
+  const queue = (pick<Record<string, unknown>>("queue") ?? {}) as Record<string, unknown>;
 
   const mergedStages: Record<string, unknown> = {
     vision: { ...current.stages.vision, ...(stages.vision as object ?? {}) },
@@ -874,6 +1025,7 @@ export function mergeAiConfig(current: AiAnalysisConfig, patch: unknown): AiAnal
   return normalizeAiConfig({
     providers: mergedProviders,
     stages: mergedStages,
-    pipeline: { ...current.pipeline, ...pipeline }
+    pipeline: { ...current.pipeline, ...pipeline },
+    queue: { ...current.queue, ...queue }
   });
 }
