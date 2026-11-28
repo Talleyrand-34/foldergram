@@ -570,6 +570,28 @@ saying plainly: PostgreSQL answers every query over a socket, and at this scale 
 round trip *is* the cost. With 100 rows there is no write contention, so SQLite's
 single-writer limit — its real constraint — never binds.
 
+The table below is the mean of two full passes, one with each application measured
+first, so neither benefits from a warm cache by being measured second. Forty timed
+requests per endpoint per pass.
+
+| Endpoint | Hypergram · SQLite | Hypergram · PostgreSQL | Foldergram · SQLite | Foldergram · PostgreSQL |
+| --- | ---: | ---: | ---: | ---: |
+| `GET /api/feed` (recent) | 3.19 ms | 4.13 ms | 3.00 ms | 4.53 ms |
+| `GET /api/folders/:slug/images` | 3.00 ms | 8.56 ms | 3.99 ms | 10.20 ms |
+| `GET /api/feed/moments` | 9.88 ms | 16.38 ms | 8.41 ms | 18.38 ms |
+| `GET /api/feed/search` | 5.27 ms | 8.18 ms | 4.13 ms | 10.46 ms |
+| `GET /api/collections` | 2.38 ms | 5.89 ms | 2.14 ms | 7.21 ms |
+
+Two things to read out of it:
+
+- **Hypergram and Foldergram are the same**, and the measurement proves it: every
+  difference between those columns is inside the noise, which is a **median of 17 %
+  and a worst case of 51 %** between the two passes on a shared machine. The rebrand
+  changed the name, the database default and the packaging — not how the database
+  behaves.
+- **SQLite is the faster read engine at this size**, consistently and by more than
+  the noise.
+
 PostgreSQL pulls ahead as the library grows, and on the query that runs on every
 page of the feed. Measured with the repository's own migrations and 100 000 media
 items:

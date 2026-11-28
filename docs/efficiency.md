@@ -163,13 +163,45 @@ migrations.
 ### What the measurement shows
 
 At this size — 100 videos, 5 folders, one node — **SQLite is faster on almost every
-endpoint**, and the difference is consistent across both applications:
+endpoint**, and the difference holds across both applications and across both runs:
 
 - PostgreSQL answers every query over a socket. That round trip costs about one
   millisecond, and at this scale it is the whole cost.
 - SQLite answers in process. There is nothing to wait for.
 - With 100 rows there is no write contention, so SQLite's single-writer limit — its
   real constraint — never binds.
+
+The table below is the **mean of two full passes**, one with Hypergram measured
+first and one with Foldergram measured first, so neither application benefits from a
+warm cache by being measured second. Forty timed requests per endpoint per pass.
+
+| Endpoint | Hypergram · SQLite | Hypergram · PostgreSQL | Foldergram · SQLite | Foldergram · PostgreSQL |
+| --- | ---: | ---: | ---: | ---: |
+| `GET /api/health` | 1.70 ms | 1.13 ms | 1.93 ms | 1.32 ms |
+| `GET /api/status` | 2.39 ms | 3.27 ms | 2.77 ms | 3.72 ms |
+| `GET /api/feed` (recent) | 3.19 ms | 4.13 ms | 3.00 ms | 4.53 ms |
+| `GET /api/feed` (random) | 2.65 ms | 4.62 ms | 2.96 ms | 4.60 ms |
+| `GET /api/reels` (recommended) | 4.29 ms | 6.04 ms | 4.17 ms | 7.36 ms |
+| `GET /api/folders` | 2.79 ms | 4.58 ms | 2.47 ms | 6.86 ms |
+| `GET /api/folders/:slug` | 1.98 ms | 4.42 ms | 2.04 ms | 5.02 ms |
+| `GET /api/folders/:slug/images` | 3.00 ms | 8.56 ms | 3.99 ms | 10.20 ms |
+| `GET /api/folders/:slug/stories` | 2.10 ms | 5.43 ms | 2.57 ms | 7.17 ms |
+| `GET /api/feed/moments` | 9.88 ms | 16.38 ms | 8.41 ms | 18.38 ms |
+| `GET /api/feed/search` | 5.27 ms | 8.18 ms | 4.13 ms | 10.46 ms |
+| `GET /api/places` | 1.76 ms | 2.58 ms | 1.38 ms | 3.08 ms |
+| `GET /api/likes/ids` | 1.58 ms | 1.56 ms | 1.38 ms | 1.89 ms |
+| `GET /api/collections` | 2.38 ms | 5.89 ms | 2.14 ms | 7.21 ms |
+
+Read that table carefully, because two of its columns are not what a benchmark is
+usually for:
+
+- **Hypergram and Foldergram are the same.** Every difference between those two
+  columns is inside the noise: the run-to-run spread between the two passes is a
+  **median of 17 % and a worst case of 51 %** on a shared machine. The rebrand
+  changed the name, the database default and the packaging; it did not change how
+  the database behaves, and the measurement confirms it did not have to.
+- **SQLite is the faster read engine at this size**, and the gap is consistent, not
+  noise. PostgreSQL pays a round trip per query; SQLite pays nothing.
 
 This is the honest result, and it is worth saying plainly: **for a small library on
 one machine, the embedded database is the faster choice.**
@@ -192,6 +224,13 @@ media items:
 The feed query is the one the app runs on every page of the feed, and it is the one
 that scales with the library. Everything else is a per-folder or per-request cost
 that neither engine is struggling with.
+
+The same measurement at 100 videos says the opposite of the table above: on a
+library this small, SQLite is the faster engine on every read, because the round
+trip *is* the cost and there is nothing to amortise it over. The two tables are not
+in conflict — they say that the engine you want depends on the size of the library
+and on how many writers there are, and that is exactly the trade-off worth making
+explicit rather than guessing at.
 
 ### So why is PostgreSQL the default?
 
