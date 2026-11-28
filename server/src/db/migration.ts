@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { resolveBinary } from 'dbmate';
 import pg from 'pg';
 
+import { openSqliteDatabase, SQLITE_BUSY_TIMEOUT_MS } from './driver/sqlite-connection.js';
 import { sqliteGet, sqliteRun } from './driver/sqlite-raw.js';
 
 import { appConfig, repositoryRoot } from '../config/env.js';
@@ -271,8 +272,20 @@ function applyBaselineSchema(database: DatabaseSync, migrationsDirectory: string
   database.exec(extractMigrationUpSql(migrationSql));
 }
 
+/**
+ * The connection URL the migration runner uses for SQLite.
+ *
+ * `_busy_timeout` gives the runner the same lock patience as the runtime
+ * connection: a migration waits for a lock instead of failing with
+ * `database is locked` while another process holds the database.
+ *
+ * `_foreign_keys=off` is the opposite of the runtime policy, and on purpose:
+ * the migrations rebuild tables - `DROP TABLE` followed by a rename - and a
+ * foreign key that is enforced during the rebuild makes SQLite refuse the
+ * statement. The constraint is checked once the schema is in place again.
+ */
 function buildSqliteDatabaseUrl(databasePath: string): string {
-  return `sqlite:${pathToFileURL(databasePath).pathname}`;
+  return `sqlite:${pathToFileURL(databasePath).pathname}?_busy_timeout=${SQLITE_BUSY_TIMEOUT_MS}&_foreign_keys=off`;
 }
 
 function hasExistingAppSchema(database: DatabaseSync): boolean {
@@ -292,7 +305,10 @@ function migrationVersionExists(database: DatabaseSync, version: string): boolea
 }
 
 export function baselineExistingDatabaseIfNeeded(databasePath: string, options: StartupMigrationOptions = {}): BaselineResult {
-  const database = new DatabaseSync(databasePath);
+  // The bootstrap connection follows the same policy as the runtime one: it
+  // waits for a lock instead of failing, and it holds the database the way
+  // the server expects to find it.
+  const database = openSqliteDatabase(databasePath);
   const migrationsDirectory = options.migrationsDirectory ?? defaultSqliteMigrationsDirectory();
 
   try {

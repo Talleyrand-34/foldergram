@@ -2,6 +2,7 @@ import { performance } from 'node:perf_hooks';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
 import { appConfig } from '../../config/env.js';
+import { checkpointSqliteWal } from './sqlite-connection.js';
 import { sqlitePrepare } from './sqlite-raw.js';
 import { recordDbQuery } from '../../observability/db-telemetry.js';
 import { log } from '../../services/log-service.js';
@@ -77,7 +78,12 @@ export class SqliteDriver implements IDbDriver {
   }
 
   async transaction<T>(fn: (driver: IDbDriver) => Promise<T>): Promise<T> {
-    this.db.exec('BEGIN');
+    // `BEGIN IMMEDIATE` takes the write lock when the transaction starts
+    // instead of on the first write. A deferred transaction that only reads
+    // first and writes later can be refused by SQLite with `SQLITE_BUSY`
+    // without honouring the busy timeout - the lock is needed at exactly the
+    // moment the other connection is done with it.
+    this.db.exec('BEGIN IMMEDIATE');
     try {
       const result = await fn(this);
       this.db.exec('COMMIT');
@@ -89,6 +95,24 @@ export class SqliteDriver implements IDbDriver {
   }
 
   async close(): Promise<void> {
+    // The WAL is written back into the main database file before the
+    // connection goes away. Without it the `-wal` and `-shm` sidecar files
+    // stay behind, and a backup that copies only the main file is missing the
+    // transactions that were still in the WAL.
+    //
+    // The checkpoint is incomplete when another connection still holds a read
+    // transaction open. That is reported rather than hidden, because it
+    // decides whether a backup of the main file alone is complete.
+    const checkpoint = checkpointSqliteWal(this.db);
+
+    if (checkpoint && !checkpoint.complete) {
+      log.info('SQLite WAL checkpoint incomplete; preserve the WAL sidecar files with the database backup', {
+        busy: checkpoint.busy,
+        logFrames: checkpoint.logFrames,
+        checkpointedFrames: checkpoint.checkpointedFrames
+      });
+    }
+
     this.db.close();
   }
 }

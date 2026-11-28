@@ -1748,23 +1748,38 @@ export const imageRepository = {
   },
 
   async refreshAbsolutePathsForGalleryRoot(galleryRoot: string): Promise<number> {
-    const { rows } = await getDriver().query<Pick<ImageRecord, 'id' | 'relative_path' | 'absolute_path'>>(
+    const driver = getDriver();
+    const { rows } = await driver.query<Pick<ImageRecord, 'id' | 'relative_path' | 'absolute_path'>>(
       'SELECT id, relative_path, absolute_path FROM images WHERE is_deleted = 0 ORDER BY id ASC'
     );
+
+    // The paths are collected before anything is written, so the update runs
+    // as a single batch. A gallery relocation that fails halfway would leave
+    // the index with some rows pointing at the old root and some at the new
+    // one, and the next validation would not be able to tell which is which.
+    const updates = rows.flatMap((row) => {
+      const nextAbsolutePath = safeJoin(galleryRoot, row.relative_path);
+      return normalizePath(row.absolute_path) === normalizePath(nextAbsolutePath)
+        ? []
+        : [{ id: row.id, absolutePath: nextAbsolutePath }];
+    });
+
+    if (updates.length === 0) {
+      return 0;
+    }
+
     const updatedAt = nowIso();
     let refreshed = 0;
 
-    for (const row of rows) {
-      const nextAbsolutePath = safeJoin(galleryRoot, row.relative_path);
-      if (normalizePath(row.absolute_path) === normalizePath(nextAbsolutePath)) {
-        continue;
+    await driver.transaction(async (tx) => {
+      for (const update of updates) {
+        const result = await tx.execute(
+          'UPDATE images SET absolute_path = ?, updated_at = ? WHERE id = ?',
+          [update.absolutePath, updatedAt, update.id]
+        );
+        refreshed += result.rowCount;
       }
-      const result = await getDriver().execute(
-        'UPDATE images SET absolute_path = ?, updated_at = ? WHERE id = ?',
-        [nextAbsolutePath, updatedAt, row.id]
-      );
-      refreshed += result.rowCount;
-    }
+    });
 
     return refreshed;
   },
