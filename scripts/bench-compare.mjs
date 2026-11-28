@@ -56,6 +56,13 @@ if (!HYPERGRAM || !FOLDERGRAM || !GALLERY) {
 async function freshDatabase(name) {
   const admin = new pg.Client({ host: PG_HOST, port: PG_PORT, user: PG_USER, database: 'postgres' });
   await admin.connect();
+  // A server left behind by an interrupted run still holds the database open,
+  // and PostgreSQL refuses to drop a database that has other sessions on it.
+  await admin.query(
+    'SELECT pg_terminate_backend(pid) FROM pg_stat_activity ' +
+      'WHERE datname = $1 AND pid <> pg_backend_pid()',
+    [name]
+  );
   await admin.query(`DROP DATABASE IF EXISTS ${name}`);
   await admin.query(`CREATE DATABASE ${name}`);
   await admin.end();

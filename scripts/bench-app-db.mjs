@@ -324,6 +324,14 @@ const shutdown = () => {
   try { server.kill('SIGTERM'); } catch { /* already gone */ }
 };
 process.on('exit', shutdown);
+// If this process is interrupted, the server it started would keep running and
+// hold its database open — which then blocks the next run from recreating it.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => {
+    shutdown();
+    process.exit(1);
+  });
+}
 
 try {
   if (!(await waitForHealth())) {
