@@ -555,8 +555,8 @@ And the structural work, which does not show up as a single number:
 ### The engine-to-engine benchmark
 
 `scripts/bench-compare.mjs` measures the database-backed endpoints of a running
-server against a real library — 100 videos across 5 creator folders — for both
-applications and both engines:
+server against a real library — a gallery of videos spread over 5 creator folders —
+for both applications and both engines:
 
 ```bash
 node scripts/bench-compare.mjs \
@@ -565,53 +565,75 @@ node scripts/bench-compare.mjs \
   --gallery "$PWD/gallery"
 ```
 
-At that size **SQLite is faster on almost every endpoint**, and the reason is worth
-saying plainly: PostgreSQL answers every query over a socket, and at this scale that
-round trip *is* the cost. With 100 rows there is no write contention, so SQLite's
-single-writer limit — its real constraint — never binds.
+There are only three configurations, because upstream Foldergram at `890f521` is
+**SQLite-only**: no `pg` dependency, `DB_DRIVER` is never read, one migrations
+directory rather than a dialect pair. Asking it for PostgreSQL hands back SQLite
+under a PostgreSQL label. The harness asserts which engine answered before it
+reports a number, so a mislabelled arm cannot slip in.
 
-The table below is the mean of two full passes, one with each application measured
-first, so neither benefits from a warm cache by being measured second. Forty timed
-requests per endpoint per pass.
+**100 videos across 5 creator folders** — the mean of two full passes, one with each
+application measured first, so neither benefits from a warm cache by being measured
+second. Forty timed requests per endpoint per pass.
 
-| Endpoint | Hypergram · SQLite | Hypergram · PostgreSQL | Foldergram · SQLite | Foldergram · PostgreSQL |
-| --- | ---: | ---: | ---: | ---: |
-| `GET /api/feed` (recent) | 3.19 ms | 4.13 ms | 3.00 ms | 4.53 ms |
-| `GET /api/folders/:slug/images` | 3.00 ms | 8.56 ms | 3.99 ms | 10.20 ms |
-| `GET /api/feed/moments` | 9.88 ms | 16.38 ms | 8.41 ms | 18.38 ms |
-| `GET /api/feed/search` | 5.27 ms | 8.18 ms | 4.13 ms | 10.46 ms |
-| `GET /api/collections` | 2.38 ms | 5.89 ms | 2.14 ms | 7.21 ms |
-
-Two things to read out of it:
-
-- **Hypergram and Foldergram are the same**, and the measurement proves it: every
-  difference between those columns is inside the noise, which is a **median of 17 %
-  and a worst case of 51 %** between the two passes on a shared machine. The rebrand
-  changed the name, the database default and the packaging — not how the database
-  behaves.
-- **SQLite is the faster read engine at this size**, consistently and by more than
-  the noise.
-
-PostgreSQL pulls ahead as the library grows, and on the query that runs on every
-page of the feed. Measured with the repository's own migrations and 100 000 media
-items:
-
-| Query | SQLite | PostgreSQL | |
+| Endpoint | Hypergram · PostgreSQL | Hypergram · SQLite | Foldergram · SQLite |
 | --- | ---: | ---: | ---: |
-| Feed page, first page (30 of 100 000, ordered) | 42.13 ms | **1.09 ms** | 39× |
-| Feed page, deep offset (30 at offset 50 000) | 518.90 ms | **53.01 ms** | 9.8× |
-| Folder page (30 of one folder) | 0.11 ms | 0.96 ms | — |
-| Global statistics (count + sum over the table) | 37.94 ms | 41.99 ms | — |
+| `GET /api/feed` (recent) | 7.88 ms | **3.19 ms** | 5.48 ms |
+| `GET /api/folders/:slug/images` | 9.38 ms | **3.61 ms** | 6.29 ms |
+| `GET /api/feed/moments` | 31.14 ms | **9.34 ms** | 12.74 ms |
+| `GET /api/feed/search` | 7.83 ms | **4.37 ms** | 7.82 ms |
+| `GET /api/collections` | 6.47 ms | **2.20 ms** | 2.90 ms |
+
+**5000 videos across 5 creator folders** — the same matrix, fifty times the library.
+
+| Endpoint | Hypergram · PostgreSQL | Hypergram · SQLite | Foldergram · SQLite |
+| --- | ---: | ---: | ---: |
+| `GET /api/feed` (recent) | 12.26 ms | **8.98 ms** | 26.38 ms |
+| `GET /api/folders/:slug/images` | 14.63 ms | **5.14 ms** | 12.03 ms |
+| `GET /api/feed/moments` | **51.81 ms** | 100.77 ms | 117.04 ms |
+| `GET /api/feed/search` | 45.99 ms | **32.77 ms** | 66.54 ms |
+| `GET /api/reels` (recommended) | **253.85 ms** | 388.37 ms | 48.76 ms |
+| `GET /api/collections` | 56.55 ms | **5.63 ms** | 13.36 ms |
+
+Three things to read out of them:
+
+- **At 100 videos SQLite leads on every endpoint.** PostgreSQL answers every query
+  over a socket, and at that scale the round trip *is* the cost. With 100 rows
+  there is no write contention, so SQLite's single-writer limit — its real
+  constraint — never binds.
+- **At 5000 videos PostgreSQL leads on exactly two endpoints** — `/api/reels` (1.5×)
+  and `/api/feed/moments` (1.9×) — the two whose cost grows with the library.
+  It still loses on `/api/feed/search` and on `/api/collections`, where its
+  disadvantage *widens* with the library rather than narrowing.
+- **Hypergram on SQLite beats upstream Foldergram on all fourteen endpoints at 100
+  videos** — the feed 1.7× faster, search 1.8× faster, the status page 1.7×
+  faster. That is the fork's accumulated work, and it does not depend on the
+  database.
+
+And one finding that is about the fork rather than the engine, which the numbers
+make plain and which is the next thing to fix: **the recommended-reels query scales
+far worse than upstream's.** On SQLite it goes from 4.45 ms at 100 videos to
+388.37 ms at 5000 — 76× for 50× the data — while upstream's goes from 10.08 ms to
+48.76 ms, 4.8×. Upstream's query is nearly independent of the library size; the
+fork's grows faster than linearly, and PostgreSQL closes only about a third of the
+gap. The folder-diversity re-ranking and the hashed random ordering are the two
+things upstream `890f521` does not have, and one of them is very likely the cause.
 
 That is why PostgreSQL is the default here, and not the round trip:
 
-1. **Scale.** The feed query is the one that scales with the library, and the gap
-   opens with the size of the library, not with the request rate.
+1. **Scale.** The two queries that cross over are the ones that grow with the
+   library, and the gap opens with the size of the library, not with the request
+   rate.
 2. **Concurrency.** The scanner, the web requests and the AI worker pool all write to
    the same database. SQLite has exactly one writer and the whole process serialises
    on it; PostgreSQL has one per connection.
 3. **Operations.** `pg_dump`, streaming replication and point-in-time recovery are
    tools you have when the database is a server.
+
+And one thing that is not about speed at all: **upstream Foldergram at `890f521`
+cannot run on PostgreSQL.** The dialect abstraction, the `RETURNING` write, the
+`SKIP LOCKED` queue claim, the trigram indexes and the paired migration sets are
+all Hypergram-era work. "Postgres-first" is not a default that was flipped; it is a
+capability the upstream commit does not have.
 
 SQLite stays the default for the test suite and for throwaway installs — a test suite
 that needs a database server is a test suite that does not get run.
