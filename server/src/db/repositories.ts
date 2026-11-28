@@ -61,6 +61,15 @@ let INSERT_OR_IGNORE_SUFFIX: string;
 let IS_POSTGRES = false;
 let RANDOM_HASH_ORDER_SQL: string;
 /**
+ * The cast that turns a `COUNT()` into a number the JSON layer can carry.
+ *
+ * PostgreSQL returns `bigint` columns as strings, so a count has to be cast
+ * before it leaves the driver. SQLite's `COUNT()` is already an integer and
+ * does not understand the `::` syntax at all — asking it for one is a
+ * syntax error, not a no-op.
+ */
+let COUNT_INT_CAST_SQL: string;
+/**
  * The statement that asks for many rows at once.
  *
  * PostgreSQL takes the list as one array, SQLite takes one placeholder per
@@ -82,6 +91,8 @@ function initDialectFragments(dialect: 'sqlite' | 'postgres'): void {
     INSERT_OR_IGNORE_SUFFIX = '';
     // SQLite integers are 64-bit; no overflow risk
     RANDOM_HASH_ORDER_SQL = 'ABS(((images.id * 1103515245) + (? * 1013904223)) % 2147483647)';
+    // SQLite's COUNT() is already an integer, and `::int` is a syntax error there.
+    COUNT_INT_CAST_SQL = '';
     BATCH_LOOKUP_SQL = (column, values) => ({
       sql: `${column} IN (${values.map(() => '?').join(', ')})`,
       params: values
@@ -98,6 +109,8 @@ function initDialectFragments(dialect: 'sqlite' | 'postgres'): void {
     INSERT_OR_IGNORE_SUFFIX = ' ON CONFLICT DO NOTHING';
     // Cast to bigint before multiplication to avoid INT4 overflow in PostgreSQL
     RANDOM_HASH_ORDER_SQL = 'ABS(((images.id::bigint * 1103515245) + (?::bigint * 1013904223)) % 2147483647)';
+    // PostgreSQL returns bigint as a string; the cast brings it back to a number.
+    COUNT_INT_CAST_SQL = '::int';
     BATCH_LOOKUP_SQL = (column, values) => ({
       sql: `${column} = ANY(?)`,
       params: [values]
@@ -843,7 +856,7 @@ export const placeRepository = {
   async list(): Promise<Array<PlaceRecord & { post_count: number }>> {
     const nameOrder = COLLATE_NOCASE ? `places.display_name ${COLLATE_NOCASE} ASC` : 'places.display_name ASC';
     const { rows } = await getDriver().query<PlaceRecord & { post_count: number }>(
-      `SELECT places.*, COUNT(images.id)::int AS post_count
+      `SELECT places.*, COUNT(images.id)${COUNT_INT_CAST_SQL} AS post_count
       FROM places
       INNER JOIN images ON images.place_id = places.id
       INNER JOIN folders ON folders.id = images.folder_id
