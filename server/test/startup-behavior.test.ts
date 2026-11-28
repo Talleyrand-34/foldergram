@@ -14,7 +14,7 @@ import {
   LIBRARY_REBUILD_REQUIRED_SETTING_KEY,
   PREVIOUS_GALLERY_ROOT_SETTING_KEY
 } from '../src/constants/app-setting-keys.js';
-import { getPreviewPathForAssetKey, getThumbnailPathForAssetKey } from '../src/utils/derivative-paths.js';
+import { getPreviewPathForAssetKey, getThumbnailPathForAssetKey, generateAssetKey } from '../src/utils/derivative-paths.js';
 import { normalizePath } from '../src/utils/path-utils.js';
 
 type AppConfigModule = typeof import('../src/config/env.js');
@@ -213,6 +213,61 @@ describe.sequential('startup behavior', () => {
     expect(refreshed?.absolute_path).toBe(path.join(appConfig.galleryRoot, indexed.relative_path));
   });
 
+  it('rolls back every relocated path when one of the updates fails', async () => {
+    const oldGalleryRoot = path.join(tempRoot, 'old-gallery-root');
+    const first = await createIndexedRelocationMedia({
+      relativePath: 'relocated/photo-1.jpg',
+      storedGalleryRoot: oldGalleryRoot
+    });
+    const second = await createIndexedRelocationMedia({
+      relativePath: 'relocated/photo-2.jpg',
+      storedGalleryRoot: oldGalleryRoot
+    });
+
+    // A trigger that refuses the second update. The first update has already
+    // run at that point, so the batch has to be undone by the rollback.
+    const { databaseManager } = await import('../src/db/database.js');
+    const driver = await databaseManager.getConnection();
+
+    if (driver.dialect === 'sqlite') {
+      await driver.exec(`
+        CREATE TRIGGER fail_relocation BEFORE UPDATE OF absolute_path ON images
+        WHEN OLD.id = ${second.id}
+        BEGIN
+          SELECT RAISE(ABORT, 'relocation update failed');
+        END;
+      `);
+    } else {
+      await driver.exec(`
+        CREATE FUNCTION fail_relocation() RETURNS trigger AS $$
+        BEGIN
+          RAISE EXCEPTION 'relocation update failed';
+        END;
+        $$ LANGUAGE plpgsql;
+
+        CREATE TRIGGER fail_relocation BEFORE UPDATE OF absolute_path ON images
+        FOR EACH ROW WHEN (OLD.id = ${second.id})
+        EXECUTE FUNCTION fail_relocation();
+      `);
+    }
+
+    try {
+      await expect(
+        imageRepository.refreshAbsolutePathsForGalleryRoot(appConfig.galleryRoot)
+      ).rejects.toThrow('relocation update failed');
+    } finally {
+      if (driver.dialect === 'sqlite') {
+        await driver.exec('DROP TRIGGER fail_relocation');
+      } else {
+        await driver.exec('DROP TRIGGER fail_relocation ON images; DROP FUNCTION fail_relocation()');
+      }
+    }
+
+    // Neither path moved: the failed update took the whole batch with it.
+    expect((await imageRepository.getByRelativePath(first.relative_path))?.absolute_path).toBe(first.absolute_path);
+    expect((await imageRepository.getByRelativePath(second.relative_path))?.absolute_path).toBe(second.absolute_path);
+  });
+
   it('requires a rebuild when a moved gallery root is missing an indexed active file', async () => {
     const oldGalleryRoot = path.join(tempRoot, 'old-gallery-root');
     await createIndexedRelocationMedia({
@@ -277,7 +332,7 @@ describe.sequential('startup behavior', () => {
     const filename = path.posix.basename(options.relativePath);
     const extension = path.extname(filename).toLowerCase();
     const mediaType = getMediaTypeFromExtension(extension);
-    const assetKey = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const assetKey = generateAssetKey();
     const contents = `source:${options.relativePath}`;
     const actualMtimeMs = Date.parse('2026-03-07T12:00:00.000Z');
     const sourcePath = path.join(appConfig.galleryRoot, options.relativePath);

@@ -44,6 +44,7 @@ const RAW_SQLITE_ALLOWLIST = new Set(['db/driver/sqlite-raw.ts']);
  */
 const SQLITE_ONLY_SQL_ALLOWLIST = new Map<string, string>([
   ['db/driver/sqlite-raw.ts', 'raw SQLite adapter'],
+  ['db/driver/sqlite-connection.ts', 'SQLite connection policy (WAL, busy timeout, foreign keys)'],
   ['db/migration.ts', 'SQLite migration bootstrap (schema_migrations bookkeeping)'],
   ['db/schema-compat.ts', 'SQLite legacy schema introspection'],
   ['db/schema.ts', 'SQLite schema of the in-memory fallback database'],
