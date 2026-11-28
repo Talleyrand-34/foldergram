@@ -316,10 +316,20 @@ pnpm build
 # Push client (no restart needed — static files)
 rsync -az --delete client/dist/ user@host:/opt/hypergram/client/dist/
 
+# Push the migrations as well as the build.
+# They are NOT inside server/dist/ — the server runs them from the checkout.
+rsync -az --delete server/db/migrations/ user@host:/opt/hypergram/server/db/migrations/
+
 # Push server and restart
 rsync -az --delete server/dist/ user@host:/opt/hypergram/server/dist/
 ssh user@host "systemctl restart hypergram"
 ```
+
+> **The migrations have to be deployed too.** They do not live in `server/dist/` —
+> the server runs them from the checkout at `/opt/hypergram/server/db/migrations/`.
+> A deploy that copies only `dist/` starts the new code against the old schema: the
+> migration never runs, every query that touches a new column fails, and the service
+> stays `active` while the logs say a column does not exist.
 
 ---
 
