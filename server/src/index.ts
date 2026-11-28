@@ -1,5 +1,5 @@
 /*
-    Foldergram - Local-only photo and video gallery
+    Hypergram - Local-only photo and video gallery
     Copyright (C) 2026 Sajjad Ali
 
     This program is free software: you can redistribute it and/or modify

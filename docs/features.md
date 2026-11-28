@@ -1,6 +1,6 @@
 ---
 title: Features
-description: Verified product features and UI behaviors in the current Foldergram app.
+description: Verified product features and UI behaviors in the current Hypergram app.
 ---
 
 # Features
@@ -126,7 +126,7 @@ and next navigation within a folder.
 
 ## Folder stories and highlights
 
-Foldergram can reserve `AppFolder/stories` as a story-style source for that
+Hypergram can reserve `AppFolder/stories` as a story-style source for that
 folder.
 
 In the default reserved-stories mode:
@@ -141,7 +141,7 @@ In the default reserved-stories mode:
 - the shared stories modal header includes original-media download plus playback controls for the active story item
 
 If the reserved root has no direct media but highlight capsules do exist,
-Foldergram can synthesize the avatar story from recent highlight media so the
+Hypergram can synthesize the avatar story from recent highlight media so the
 folder still has an avatar-story entry point.
 
 ## Places
@@ -226,9 +226,9 @@ The research behind these limits, with the sources, is in
 
 ## Saved posts, likes, and collections
 
-Foldergram has two saved-items storage modes:
+Hypergram has two saved-items storage modes:
 
-- signed-in `admin` and `viewer` sessions use shared SQLite likes and collections
+- signed-in `admin` and `viewer` sessions use shared database likes and collections
 - anonymous public sessions use browser-local favorites and collections stored in `localStorage`
 
 Collections include:
@@ -366,7 +366,7 @@ setup works unchanged:
 ```bash
 TELEMETRY_ENABLED=1
 OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318
-OTEL_SERVICE_NAME=foldergram
+OTEL_SERVICE_NAME=hypergram
 ```
 
 The metric names, their labels and the available variables are listed in
@@ -386,7 +386,7 @@ Nothing leaves the machine unless a Pyroscope address is configured:
 
 ```bash
 PYROSCOPE_SERVER_ADDRESS=http://pyroscope:4040
-PYROSCOPE_APPLICATION_NAME=foldergram
+PYROSCOPE_APPLICATION_NAME=hypergram
 ```
 
 The `wall` profile is the interesting one for the database: the time spent

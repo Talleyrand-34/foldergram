@@ -41,25 +41,25 @@ The dialect is derived from the environment:
 
 ```bash
 # SQLite (default)
-corepack pnpm --filter @foldergram/server test
+corepack pnpm --filter @hypergram/server test
 
 # PostgreSQL
 DB_DRIVER=postgres \
-DATABASE_URL=postgresql://foldergram:foldergram@localhost:5432/foldergram?sslmode=disable \
-  corepack pnpm --filter @foldergram/server test
+DATABASE_URL=postgresql://hypergram:hypergram@localhost:5432/hypergram?sslmode=disable \
+  corepack pnpm --filter @hypergram/server test
 
 # only the dialect parity test
-corepack pnpm --filter @foldergram/server test:pg:parity
+corepack pnpm --filter @hypergram/server test:pg:parity
 ```
 
 ### Starting a local PostgreSQL
 
 ```bash
-docker compose -f docker-compose.postgres.yml up -d postgres
+docker compose -f docker-compose.yml up -d postgres
 ```
 
-That provides `postgresql://foldergram:foldergram@localhost:5432/foldergram?sslmode=disable`
-(role `foldergram`, password `foldergram`, database `foldergram`).
+That provides `postgresql://hypergram:hypergram@localhost:5432/hypergram?sslmode=disable`
+(role `hypergram`, password `hypergram`, database `hypergram`).
 
 When no PostgreSQL server is reachable, the parity test **skips** with the
 exact command needed to start one - it never fails because of a missing

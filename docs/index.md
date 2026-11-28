@@ -1,14 +1,14 @@
 ---
 layout: home
-title: Foldergram
+title: Hypergram
 titleTemplate: false
 hero:
-  name: "Foldergram"
+  name: "Hypergram"
   text: "Local-first photo and video gallery"
-  tagline: Point it at your folders, browse everything through a fast feed-style interface. No cloud, no accounts — just your files and SQLite.
+  tagline: Point it at your folders, browse everything through a fast feed-style interface. No cloud, no accounts — just your files and your own PostgreSQL.
   image:
     src: /logo.svg
-    alt: Foldergram Logo
+    alt: Hypergram Logo
   actions:
     - theme: brand
       text: Quick Start
@@ -18,20 +18,20 @@ hero:
       link: /how-it-works
     - theme: alt
       text: Live Demo
-      link: https://foldergram.intentdeep.com/
+      link: https://hypergram.example.com/
 features:
   - icon:
       src: /icons/local-first.svg
       width: "36"
       height: "36"
     title: Local-first
-    details: Originals stay in your gallery folder, untouched. Indexed metadata lives in SQLite on disk. No cloud sync, no external API, no accounts needed.
+    details: Originals stay in your gallery folder, untouched. Indexed metadata lives in PostgreSQL on your own machine. No cloud sync, no external API, no accounts needed.
   - icon:
       src: /icons/fast-feed.svg
       width: "36"
       height: "36"
     title: Fast feed-style browsing
-    details: Runtime reads come from SQLite and pre-generated derivatives instead of live filesystem walks. Pagination, lazy loading, and three feed modes keep browsing snappy.
+    details: Runtime reads come from the database and pre-generated derivatives instead of live filesystem walks. Pagination, lazy loading, and three feed modes keep browsing snappy.
   - icon:
       src: /icons/media.svg
       width: "36"
@@ -46,7 +46,7 @@ features:
     details: Runs open by default. Enable an admin password, a viewer password, or anonymous public mode from Settings. Non-admin sessions can browse but cannot scan, delete, or rebuild.
 ---
 
-## Foldergram at a Glance
+## Hypergram at a Glance
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 1rem; margin: 2rem 0;">
 
@@ -63,7 +63,7 @@ features:
 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
 </div>
 <h3>How indexing works</h3>
-<p>Foldergram walks <code>GALLERY_ROOT</code> recursively, skipping hidden paths. Any folder that directly contains supported media becomes an indexed album. Files at the gallery root and nested folders each become their own album.</p>
+<p>Hypergram walks <code>GALLERY_ROOT</code> recursively, skipping hidden paths. Any folder that directly contains supported media becomes an indexed album. Files at the gallery root and nested folders each become their own album.</p>
 </div>
 
 <div class="cs-feature">
@@ -71,7 +71,7 @@ features:
 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
 </div>
 <h3>Formats and storage</h3>
-<p>Images: <code>.jpg</code>, <code>.jpeg</code>, <code>.png</code>, <code>.webp</code>, <code>.gif</code>, <code>.avif</code>. Videos: <code>.mp4</code>, <code>.mov</code>, <code>.m4v</code>, <code>.webm</code>, <code>.mkv</code>. Originals are never moved. SQLite stores metadata. Thumbnails and previews are written under <code>thumbnails/</code> and <code>previews/</code>.</p>
+<p>Images: <code>.jpg</code>, <code>.jpeg</code>, <code>.png</code>, <code>.webp</code>, <code>.gif</code>, <code>.avif</code>. Videos: <code>.mp4</code>, <code>.mov</code>, <code>.m4v</code>, <code>.webm</code>, <code>.mkv</code>. Originals are never moved. PostgreSQL stores metadata. Thumbnails and previews are written under <code>thumbnails/</code> and <code>previews/</code>.</p>
 </div>
 
 <div class="cs-feature">
@@ -84,7 +84,7 @@ features:
 
 </div>
 
-## How Foldergram Works
+## How Hypergram Works
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 1rem; margin: 2rem 0;">
 
@@ -97,7 +97,7 @@ features:
 <div class="cs-feature">
 <div class="cs-feature-step">2</div>
 <h3>Index posts</h3>
-<p>Store normalized paths, media metadata, EXIF timestamps, stable sort order, optional place assignments, and playback strategy in SQLite. Missing files are soft-deleted rather than hard-removed.</p>
+<p>Store normalized paths, media metadata, EXIF timestamps, stable sort order, optional place assignments, and playback strategy in PostgreSQL. Missing files are soft-deleted rather than hard-removed.</p>
 </div>
 
 <div class="cs-feature">
@@ -109,7 +109,7 @@ features:
 <div class="cs-feature">
 <div class="cs-feature-step">4</div>
 <h3>Serve fast reads</h3>
-<p>Feed, folder, reels, explore, likes, and moments pages all read from SQLite and serve derivative URLs — no filesystem walk per request.</p>
+<p>Feed, folder, reels, explore, likes, and moments pages all read from the database and serve derivative URLs — no filesystem walk per request.</p>
 </div>
 
 <div class="cs-feature">

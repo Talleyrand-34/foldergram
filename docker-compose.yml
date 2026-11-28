@@ -1,9 +1,26 @@
 services:
-  foldergram:
-    image: ghcr.io/foldergram/foldergram:latest
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: hypergram
+      POSTGRES_USER: hypergram
+      POSTGRES_PASSWORD: hypergram
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hypergram"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  hypergram:
+    image: ghcr.io/talleyrand-34/hypergram:latest
     ports:
       - "4141:4141"
     environment:
+      DB_DRIVER: postgres
+      DATABASE_URL: postgresql://hypergram:hypergram@postgres:5432/hypergram?sslmode=disable
       IMAGE_DETAIL_SOURCE: preview
       DERIVATIVE_MODE: eager
       # Optional: skip specific source folders by name or by exact relative path.
@@ -11,10 +28,15 @@ services:
       # Optional: enable read-only public demo behavior.
       # PUBLIC_DEMO_MODE: "1"
       # Optional when the browser-visible origin differs from the upstream Node host.
-      # CSRF_TRUSTED_ORIGINS: https://foldergram.example.com
+      # CSRF_TRUSTED_ORIGINS: https://hypergram.example.com
     volumes:
       - ./data/gallery:/app/data/gallery
-      - ./data/db:/app/data/db
       - ./data/thumbnails:/app/data/thumbnails
       - ./data/previews:/app/data/previews
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  postgres_data:

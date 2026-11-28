@@ -56,7 +56,7 @@ let scratchSchema: { schema: string; connectionUrl: string } | null = null;
  * `maxForks` setting of the PostgreSQL path does.
  */
 const schemaScope = globalThis as typeof globalThis & {
-  __foldergramScratchSchema?: { schema: string; connectionUrl: string };
+  __hypergramScratchSchema?: { schema: string; connectionUrl: string };
 };
 
 if (usePostgres) {
@@ -69,11 +69,11 @@ if (usePostgres) {
   await assertSharedSchemaIsClean(baseUrl);
 
   try {
-    scratchSchema = schemaScope.__foldergramScratchSchema ?? null;
+    scratchSchema = schemaScope.__hypergramScratchSchema ?? null;
 
     if (!scratchSchema) {
-      scratchSchema = await createScratchSchema(baseUrl, 'foldergram_suite');
-      schemaScope.__foldergramScratchSchema = scratchSchema;
+      scratchSchema = await createScratchSchema(baseUrl, 'hypergram_suite');
+      schemaScope.__hypergramScratchSchema = scratchSchema;
     }
 
     process.env.DATABASE_URL = scratchSchema.connectionUrl;

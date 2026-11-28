@@ -38,7 +38,7 @@
   "auth": {
     "gate": {
       "eyebrow": "共享密码",
-      "title": "解锁 Foldergram",
+      "title": "解锁 Hypergram",
       "passwordLabel": "密码",
       "descriptionPassword": "此图库接受管理员密码或查看者密码进行本地访问。",
       "descriptionAdmin": "此图库使用管理员密码进行本地和 homelab 访问保护。",
@@ -62,7 +62,7 @@
   },
   "nav": {
     "primary": "主导航",
-    "foldergramHome": "Foldergram 首页",
+    "hypergramHome": "Hypergram 首页",
     "home": "首页",
     "reels": "短片",
     "search": "搜索",
@@ -147,7 +147,7 @@
       "migration": {
         "eyebrow": "Stories 迁移",
         "title": "此图库可能已经在使用名为 stories 的文件夹",
-        "description": "Foldergram 现在默认可以将 stories/ 视为资料 stories 和精选内容。请选择保留旧版文件夹行为，或切换到新的保留 stories 模式，然后重新扫描图库。",
+        "description": "Hypergram 现在默认可以将 stories/ 视为资料 stories 和精选内容。请选择保留旧版文件夹行为，或切换到新的保留 stories 模式，然后重新扫描图库。",
         "dismissAria": "关闭 stories 迁移提示",
         "useFeature": "使用 Stories 功能",
         "keepLegacy": "保留旧版行为",
@@ -446,7 +446,7 @@
       "deletionRecovery": {
         "eyebrow": "删除恢复警告",
         "title": "{count} 个永久删除操作需要处理",
-        "description": "Foldergram 无法安全完成或回滚该操作。隔离文件和日志保持不变，服务器和图库仍可使用。",
+        "description": "Hypergram 无法安全完成或回滚该操作。隔离文件和日志保持不变，服务器和图库仍可使用。",
         "postLabel": "帖子 {postId}"
       },
       "scanWarning": {
@@ -501,7 +501,7 @@
         "description": "管理员密码会以单向哈希方式保存，并通过签名会话 Cookie 解锁当前浏览器。",
         "buttonLoading": "启用中...",
         "buttonIdle": "启用管理员密码",
-        "success": "此 Foldergram 实例现已启用管理员密码。",
+        "success": "此 Hypergram 实例现已启用管理员密码。",
         "error": "无法启用管理员密码。"
       },
       "change": {
@@ -542,7 +542,7 @@
         "summaryCopy": {
           "enableAdminFirst": "启用管理员密码后，访客访问设置才会可用。",
           "viewerPasswordEnabled": "访客可以使用单独的访客密码登录、使用共享喜欢功能，并且在没有管理员控制项的情况下浏览。若要替换该密码，请在下方输入新密码。不需要当前访客密码。",
-          "publicEnabled": "任何能访问这个 Foldergram 的人都可以无需登录直接浏览。收藏仅保存在当前浏览器中，管理员仍可通过“更多”中的管理员密码提权。",
+          "publicEnabled": "任何能访问这个 Hypergram 的人都可以无需登录直接浏览。收藏仅保存在当前浏览器中，管理员仍可通过“更多”中的管理员密码提权。",
           "off": "当前只有管理员密码可以解锁应用。如果你希望提供仅浏览登录，请在下方开启访客密码模式。"
         },
         "helper": {
@@ -571,7 +571,7 @@
       "danger": {
         "title": "危险区域",
         "disableTitle": "关闭管理员密码",
-        "disableDescription": "为这个 Foldergram 实例重新关闭管理员密码。",
+        "disableDescription": "为这个 Hypergram 实例重新关闭管理员密码。",
         "showForm": "关闭访问",
         "hideForm": "隐藏表单",
         "buttonLoading": "关闭中...",
@@ -636,7 +636,7 @@
       "viewLikes": "查看赞过",
       "viewFavorites": "查看收藏",
       "openFolder": "打开",
-      "openSourceText": "Foldergram 是开源的。",
+      "openSourceText": "Hypergram 是开源的。",
       "viewOnGitHub": "在 GitHub 上查看"
     },
     "rebuildNotice": {

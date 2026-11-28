@@ -1,11 +1,11 @@
 ---
 title: Media Processing
-description: Supported formats, derivative generation rules, and video playback strategy in Foldergram.
+description: Supported formats, derivative generation rules, and video playback strategy in Hypergram.
 ---
 
 # Media Processing
 
-Foldergram generates derivatives so feed and detail views can stay fast without
+Hypergram generates derivatives so feed and detail views can stay fast without
 touching original files on every request. Depending on configuration, those
 derivatives are either created during scans or lazily on first request and then
 cached on disk.
@@ -63,7 +63,7 @@ derivative-repair work.
 | `skip` | Report the failure, skip that file, continue scanning, and finish the run as `completed_with_errors`. |
 | `fail` | Stop on the first such failure and mark the run as failed. |
 
-In skip mode, Foldergram keeps a short admin-visible sample in SQLite and
+In skip mode, Hypergram keeps a short admin-visible sample in the database and
 writes the full per-run report under `<DATA_ROOT>/scan-errors/`.
 
 This applies to supported image and video files that actually reach scan
@@ -71,7 +71,7 @@ processing. Unsupported extensions are still ignored earlier during discovery.
 
 ## Derivative mapping
 
-Foldergram stores derivatives by stable asset key, not by source-relative path.
+Hypergram stores derivatives by stable asset key, not by source-relative path.
 Thumbnails and previews share the same shard layout so a media item keeps the
 same derivative location even when its source folder path changes.
 The current layout uses a single shard segment based on the first two hex
@@ -91,7 +91,7 @@ Examples:
 
 Existing libraries are migrated in place on the next full scan after upgrade.
 Old mirrored derivative paths keep working until that migration completes. If a
-stored derivative path points at a missing file during the upgrade, Foldergram
+stored derivative path points at a missing file during the upgrade, Hypergram
 keeps the last known-good path until the new target is repaired or regenerated.
 
 ## Image derivatives
@@ -114,7 +114,7 @@ Most images are processed with Sharp. Static AVIF files also stay on the Sharp p
 
 Animated AVIF image sequences are treated as images in the UI, not videos.
 
-Foldergram uses:
+Hypergram uses:
 
 - Sharp first for normal static AVIF image metadata
 - `ffprobe` to identify animated AVIF image sequences when Sharp cannot decode them reliably
@@ -143,7 +143,7 @@ playback behavior.
 
 Videos are probed with `ffprobe`.
 
-Foldergram reads:
+Hypergram reads:
 
 - width and height
 - duration
@@ -160,7 +160,7 @@ Video thumbnails are generated with `ffmpeg`:
 
 ## Video preview generation
 
-Foldergram skips MP4 preview transcoding during scans. Compatible originals are served directly for detail playback instead.
+Hypergram skips MP4 preview transcoding during scans. Compatible originals are served directly for detail playback instead.
 
 If a legacy-generated preview already exists on disk, it is used as the initial playback source and the `HD` toggle is offered when the original is higher resolution. Missing previews are not regenerated.
 
@@ -199,7 +199,7 @@ When `DERIVATIVE_MODE=lazy` and a preview is explicitly requested, it is transco
 
 ## Remote transcoding
 
-A Foldergram server that runs in a container has no GPU and a handful of CPU
+A Hypergram server that runs in a container has no GPU and a handful of CPU
 cores, and a video preview is a full transcode. The transcoder agent lets
 the same recipes run on another host — one with a dedicated GPU.
 
@@ -249,7 +249,7 @@ there the administrator can turn the external transcoder off or move it.
 | `FFMPEG_TRANSCODER_FALLBACK` | `local` | `local` or `off` |
 | `FFMPEG_TRANSCODER_MAX_UPLOAD_BYTES` | `536870912` | Sources above this stay local |
 
-The agent itself is documented in [`services/transcoder/README.md`](https://github.com/foldergram/foldergram/blob/main/services/transcoder/README.md).
+The agent itself is documented in [`services/transcoder/README.md`](https://github.com/Talleyrand-34/hypergram/blob/main/services/transcoder/README.md).
 
 ### Who goes first
 
@@ -277,7 +277,7 @@ The agent reports the split in its health answer:
 ### What is worth sending away
 
 Only a video preview is sent by default. It is a full transcode, and on a
-host without a GPU it is the slowest thing Foldergram does. A thumbnail is
+host without a GPU it is the slowest thing Hypergram does. A thumbnail is
 a single frame: shipping the whole source to another machine costs more than
 the frame is worth, so it stays local unless the Settings page says
 otherwise.
@@ -294,7 +294,7 @@ The result is written to a temporary file and renamed afterwards, so an
 interrupted job never leaves a half-written derivative behind.
 
 ## Direct-original video playback
-Foldergram marks the original video as eligible for direct playback when all of these are true:
+Hypergram marks the original video as eligible for direct playback when all of these are true:
 
 - the file extension is `.mp4`
 - the container is compatible with MP4
@@ -312,12 +312,12 @@ When that happens:
 ## GIF handling
 
 GIF files are accepted as supported images, but derivatives are generated with
-`animated: false`. In practice that means Foldergram treats GIF derivatives as
+`animated: false`. In practice that means Hypergram treats GIF derivatives as
 static image outputs, not animated preview pipelines.
 
 ## Timestamp sources
 
-Foldergram resolves `taken_at` from the best available source:
+Hypergram resolves `taken_at` from the best available source:
 
 - EXIF or embedded media metadata when available
 - file modification time or first-seen timing when richer metadata is absent
@@ -342,7 +342,7 @@ prewarm only; preview generation still happens on demand.
 ## Why derivatives are sharded by asset key
 
 Sharding keeps derivative directories small and decouples cache storage from the
-gallery tree. That lets Foldergram:
+gallery tree. That lets Hypergram:
 
 - preserve the same thumbnail and preview paths when a media item is moved
 - migrate existing derivatives in place instead of regenerating everything

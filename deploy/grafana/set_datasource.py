@@ -9,15 +9,15 @@ empty dashboard.
 
 So the UID is not a constant of the dashboard but a parameter of it:
 
-    python3 deploy/grafana/set_datasource.py deploy/grafana/foldergram-ai.json
-    python3 deploy/grafana/set_datasource.py deploy/grafana/foldergram-ai.json <uid>
+    python3 deploy/grafana/set_datasource.py deploy/grafana/hypergram-ai.json
+    python3 deploy/grafana/set_datasource.py deploy/grafana/hypergram-ai.json <uid>
 
 The UID can also come from the environment, which is what the deployment
 does:
 
     DS_PROMETHEUS_UID=$(curl -s -u admin:... $GRAFANA/api/datasources | \
         python3 -c 'import json,sys; print(next(d["uid"] for d in json.load(sys.stdin) if d["type"]=="prometheus"))') \
-        python3 deploy/grafana/set_datasource.py deploy/grafana/foldergram-ai.json
+        python3 deploy/grafana/set_datasource.py deploy/grafana/hypergram-ai.json
 
 The script is idempotent: running it twice changes nothing.
 """

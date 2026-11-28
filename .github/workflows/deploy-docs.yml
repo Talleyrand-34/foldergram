@@ -39,11 +39,11 @@ jobs:
       - name: Build VitePress site
         run: pnpm build:docs
 
-      - name: Publish to foldergram.github.io
+      - name: Publish to Talleyrand-34.github.io
         uses: peaceiris/actions-gh-pages@v4
         with:
-          personal_token: ${{ secrets.FOLDERGRAM_DOCS_DEPLOY_TOKEN }}
-          external_repository: foldergram/foldergram.github.io
+          personal_token: ${{ secrets.HYPERGRAM_DOCS_DEPLOY_TOKEN }}
+          external_repository: Talleyrand-34/Talleyrand-34.github.io
           publish_branch: main
           publish_dir: ./docs/.vitepress/dist
           force_orphan: true

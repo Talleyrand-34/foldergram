@@ -55,7 +55,7 @@ export function syncDocumentLanguage(locale: SupportedLocale) {
   }
 }
 
-export function createFoldergramI18n(locale: SupportedLocale = DEFAULT_LOCALE) {
+export function createHypergramI18n(locale: SupportedLocale = DEFAULT_LOCALE) {
   return createI18n({
     legacy: false,
     locale,
@@ -64,4 +64,4 @@ export function createFoldergramI18n(locale: SupportedLocale = DEFAULT_LOCALE) {
   });
 }
 
-export const i18n = createFoldergramI18n();
+export const i18n = createHypergramI18n();

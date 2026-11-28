@@ -47,7 +47,7 @@ const envSchema = z.object({
   LOG_SLOW_QUERY_MS: z.coerce.number().int().min(0).default(200),
   REELS_CANDIDATE_LIMIT: z.coerce.number().int().min(100).default(2000),
   VALKEY_URL: z.string().optional(),
-  CACHE_KEY_PREFIX: z.string().default('foldergram:'),
+  CACHE_KEY_PREFIX: z.string().default('hypergram:'),
   PYROSCOPE_SERVER_ADDRESS: z.string().optional(),
   PYROSCOPE_APPLICATION_NAME: z.string().optional(),
   PYROSCOPE_FLUSH_INTERVAL_MS: z.coerce.number().int().min(1000).default(60_000),
@@ -234,7 +234,7 @@ export const appConfig = {
     // Without a server address there is nowhere to send the profiles to, so
     // the profiling stays off.
     serverAddress: parsed.PYROSCOPE_SERVER_ADDRESS?.trim() || null,
-    applicationName: parsed.PYROSCOPE_APPLICATION_NAME?.trim() || 'foldergram',
+    applicationName: parsed.PYROSCOPE_APPLICATION_NAME?.trim() || 'hypergram',
     flushIntervalMs: parsed.PYROSCOPE_FLUSH_INTERVAL_MS,
     wallSamplingDurationMs: parsed.PYROSCOPE_WALL_SAMPLING_DURATION_MS,
     wallSamplingIntervalMicros: parsed.PYROSCOPE_WALL_SAMPLING_INTERVAL_MICROS,

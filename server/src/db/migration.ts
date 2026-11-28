@@ -56,14 +56,14 @@ const POSTGRES_EXTENSION_SCHEMA = 'public';
  * extensions, and a test suite that initialises the driver many times would
  * exhaust the connection limit of the server.
  */
-const extensionScope = globalThis as typeof globalThis & { __foldergramEnsuredPostgresExtensions?: Set<string> };
+const extensionScope = globalThis as typeof globalThis & { __hypergramEnsuredPostgresExtensions?: Set<string> };
 
 function getEnsuredPostgresDatabases(): Set<string> {
-  if (!extensionScope.__foldergramEnsuredPostgresExtensions) {
-    extensionScope.__foldergramEnsuredPostgresExtensions = new Set<string>();
+  if (!extensionScope.__hypergramEnsuredPostgresExtensions) {
+    extensionScope.__hypergramEnsuredPostgresExtensions = new Set<string>();
   }
 
-  return extensionScope.__foldergramEnsuredPostgresExtensions;
+  return extensionScope.__hypergramEnsuredPostgresExtensions;
 }
 
 /**
@@ -173,14 +173,14 @@ async function movePostgresExtension(
  *
  * The set lives in the global scope so it survives a module reset.
  */
-const globalScope = globalThis as typeof globalThis & { __foldergramMigratedPostgresTargets?: Set<string> };
+const globalScope = globalThis as typeof globalThis & { __hypergramMigratedPostgresTargets?: Set<string> };
 
 function getMigratedPostgresTargets(): Set<string> {
-  if (!globalScope.__foldergramMigratedPostgresTargets) {
-    globalScope.__foldergramMigratedPostgresTargets = new Set<string>();
+  if (!globalScope.__hypergramMigratedPostgresTargets) {
+    globalScope.__hypergramMigratedPostgresTargets = new Set<string>();
   }
 
-  return globalScope.__foldergramMigratedPostgresTargets;
+  return globalScope.__hypergramMigratedPostgresTargets;
 }
 const APP_SCHEMA_TABLES = [
   'folders',

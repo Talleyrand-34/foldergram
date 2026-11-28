@@ -14,15 +14,15 @@ import pg from 'pg';
 export type TestDialect = 'sqlite' | 'postgres';
 
 /**
- * The connection string used by `docker-compose.postgres.yml`.
+ * The connection string used by `docker-compose.yml`.
  */
 export const DEFAULT_POSTGRES_URL =
-  'postgresql://foldergram:foldergram@localhost:5432/foldergram?sslmode=disable';
+  'postgresql://hypergram:hypergram@localhost:5432/hypergram?sslmode=disable';
 
 export const POSTGRES_SETUP_HINT = [
-  'Start PostgreSQL with: docker compose -f docker-compose.postgres.yml up -d postgres',
+  'Start PostgreSQL with: docker compose -f docker-compose.yml up -d postgres',
   'or point DATABASE_URL at an existing server, e.g.',
-  'DATABASE_URL=postgresql://foldergram:foldergram@localhost:5432/foldergram?sslmode=disable'
+  'DATABASE_URL=postgresql://hypergram:hypergram@localhost:5432/hypergram?sslmode=disable'
 ].join('\n');
 
 export function resolveTestDialect(env: NodeJS.ProcessEnv = process.env): TestDialect {
@@ -278,7 +278,7 @@ function redactUrl(connectionString: string): string {
 
 async function canCreateSchemaIn(connectionString: string): Promise<boolean> {
   const client = new pg.Client({ connectionString: withFastCommit(connectionString), connectionTimeoutMillis: 3000 });
-  const probeSchema = `foldergram_probe_${process.pid}_${Date.now().toString(36)}`;
+  const probeSchema = `hypergram_probe_${process.pid}_${Date.now().toString(36)}`;
 
   try {
     await client.connect();
@@ -377,7 +377,7 @@ export interface ScratchSchema {
  */
 export async function createScratchSchema(
   connectionString: string,
-  prefix = 'foldergram_test',
+  prefix = 'hypergram_test',
   options: { unique?: boolean } = {}
 ): Promise<ScratchSchema> {
   const unique = options.unique ?? false;

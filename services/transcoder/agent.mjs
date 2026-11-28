@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * foldergram-transcoder — the agent that runs ffmpeg on behalf of a
- * Foldergram server.
+ * hypergram-transcoder — the agent that runs ffmpeg on behalf of a
+ * Hypergram server.
  *
- * The Foldergram server owns the gallery and knows what a derivative should
+ * The Hypergram server owns the gallery and knows what a derivative should
  * look like. This agent owns the hardware and knows what it can encode.
  * The server sends the recipe, the agent runs it.
  *
  *   POST /v1/transcode
- *     x-foldergram-plans:  base64 of { plans: [{ encoder, args }] }
- *     x-foldergram-label:  a name for the logs
- *     x-foldergram-input-name / x-foldergram-output-name: file names
+ *     x-hypergram-plans:  base64 of { plans: [{ encoder, args }] }
+ *     x-hypergram-label:  a name for the logs
+ *     x-hypergram-input-name / x-hypergram-output-name: file names
  *     body: the source file
  *   → 200 with the produced file as the body
  *
@@ -30,26 +30,26 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const config = {
-  host: process.env.FOLDERGRAM_TRANSCODER_HOST ?? '0.0.0.0',
-  port: Number.parseInt(process.env.FOLDERGRAM_TRANSCODER_PORT ?? '8787', 10),
-  token: process.env.FOLDERGRAM_TRANSCODER_TOKEN ?? '',
-  allowAnonymous: process.env.FOLDERGRAM_TRANSCODER_ALLOW_ANONYMOUS === '1',
-  concurrency: Number.parseInt(process.env.FOLDERGRAM_TRANSCODER_CONCURRENCY ?? '2', 10),
-  queueLimit: Number.parseInt(process.env.FOLDERGRAM_TRANSCODER_QUEUE ?? '32', 10),
-  tempRoot: process.env.FOLDERGRAM_TRANSCODER_TMP ?? '/var/tmp/foldergram-transcoder',
-  ffmpeg: process.env.FOLDERGRAM_TRANSCODER_FFMPEG ?? 'ffmpeg',
-  timeoutMs: Number.parseInt(process.env.FOLDERGRAM_TRANSCODER_TIMEOUT_MS ?? '1800000', 10),
-  maxInputBytes: Number.parseInt(process.env.FOLDERGRAM_TRANSCODER_MAX_INPUT_BYTES ?? '4294967296', 10),
-  device: process.env.FOLDERGRAM_TRANSCODER_DEVICE ?? ''
+  host: process.env.HYPERGRAM_TRANSCODER_HOST ?? '0.0.0.0',
+  port: Number.parseInt(process.env.HYPERGRAM_TRANSCODER_PORT ?? '8787', 10),
+  token: process.env.HYPERGRAM_TRANSCODER_TOKEN ?? '',
+  allowAnonymous: process.env.HYPERGRAM_TRANSCODER_ALLOW_ANONYMOUS === '1',
+  concurrency: Number.parseInt(process.env.HYPERGRAM_TRANSCODER_CONCURRENCY ?? '2', 10),
+  queueLimit: Number.parseInt(process.env.HYPERGRAM_TRANSCODER_QUEUE ?? '32', 10),
+  tempRoot: process.env.HYPERGRAM_TRANSCODER_TMP ?? '/var/tmp/hypergram-transcoder',
+  ffmpeg: process.env.HYPERGRAM_TRANSCODER_FFMPEG ?? 'ffmpeg',
+  timeoutMs: Number.parseInt(process.env.HYPERGRAM_TRANSCODER_TIMEOUT_MS ?? '1800000', 10),
+  maxInputBytes: Number.parseInt(process.env.HYPERGRAM_TRANSCODER_MAX_INPUT_BYTES ?? '4294967296', 10),
+  device: process.env.HYPERGRAM_TRANSCODER_DEVICE ?? ''
 };
 
 if (!config.token && !config.allowAnonymous) {
-  console.error('[transcoder] FOLDERGRAM_TRANSCODER_TOKEN is required. Refusing to start.');
+  console.error('[transcoder] HYPERGRAM_TRANSCODER_TOKEN is required. Refusing to start.');
   process.exit(1);
 }
 
 if (!Number.isFinite(config.concurrency) || config.concurrency < 1) {
-  console.error('[transcoder] FOLDERGRAM_TRANSCODER_CONCURRENCY must be at least 1.');
+  console.error('[transcoder] HYPERGRAM_TRANSCODER_CONCURRENCY must be at least 1.');
   process.exit(1);
 }
 
@@ -82,7 +82,7 @@ const pending = [];
  * extractions as `ai-audio` - waits its turn.
  */
 const GALLERY_LABELS = new Set(
-  (process.env.FOLDERGRAM_TRANSCODER_PRIORITY_LABELS ??
+  (process.env.HYPERGRAM_TRANSCODER_PRIORITY_LABELS ??
     'video-preview,video-thumbnail,animated-avif-preview,animated-avif-thumbnail')
     .split(',')
     .map((label) => label.trim())
@@ -221,11 +221,11 @@ function isAuthorized(request) {
 }
 
 async function transcode(request, response) {
-  const label = headerValue(request, 'x-foldergram-label') ?? 'job';
-  const plans = parsePlans(headerValue(request, 'x-foldergram-plans'));
-  const inputName = safeName(headerValue(request, 'x-foldergram-input-name'), 'input');
-  const outputName = safeName(headerValue(request, 'x-foldergram-output-name'), 'output');
-  const priority = priorityOf(label, headerValue(request, 'x-foldergram-priority'));
+  const label = headerValue(request, 'x-hypergram-label') ?? 'job';
+  const plans = parsePlans(headerValue(request, 'x-hypergram-plans'));
+  const inputName = safeName(headerValue(request, 'x-hypergram-input-name'), 'input');
+  const outputName = safeName(headerValue(request, 'x-hypergram-output-name'), 'output');
+  const priority = priorityOf(label, headerValue(request, 'x-hypergram-priority'));
 
   if (plans.length === 0) {
     respondJson(response, 400, { error: 'No encoder plan was sent.' });
@@ -306,7 +306,7 @@ async function transcode(request, response) {
     response.writeHead(200, {
       'content-type': 'application/octet-stream',
       'content-length': String(stats.size),
-      'x-foldergram-encoder': succeeded
+      'x-hypergram-encoder': succeeded
     });
 
     await new Promise((resolve, reject) => {

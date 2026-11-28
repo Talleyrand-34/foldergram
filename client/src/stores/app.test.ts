@@ -104,7 +104,7 @@ describe('useAppStore locale preferences', () => {
   });
 
   it('initializes locale from localStorage before browser preferences', () => {
-    window.localStorage.setItem('foldergram-locale', 'en');
+    window.localStorage.setItem('hypergram-locale', 'en');
     setNavigatorLocales(['fr-FR'], 'fr-FR');
 
     const store = useAppStore();
@@ -116,7 +116,7 @@ describe('useAppStore locale preferences', () => {
   });
 
   it('normalizes stored region locales on startup', () => {
-    window.localStorage.setItem('foldergram-locale', 'zh-TW');
+    window.localStorage.setItem('hypergram-locale', 'zh-TW');
 
     const store = useAppStore();
     store.initializeLocale();
@@ -124,11 +124,11 @@ describe('useAppStore locale preferences', () => {
     expect(store.locale).toBe('zh');
     expect(i18n.global.locale.value).toBe('zh');
     expect(document.documentElement.lang).toBe('zh');
-    expect(window.localStorage.getItem('foldergram-locale')).toBe('zh');
+    expect(window.localStorage.getItem('hypergram-locale')).toBe('zh');
   });
 
   it('falls back to English when stored and browser locales are unsupported', () => {
-    window.localStorage.setItem('foldergram-locale', 'fr');
+    window.localStorage.setItem('hypergram-locale', 'fr');
     // German is a supported locale, so an unsupported one is used here.
     setNavigatorLocales(['it-IT'], 'it-IT');
 
@@ -138,7 +138,7 @@ describe('useAppStore locale preferences', () => {
     expect(store.locale).toBe(DEFAULT_LOCALE);
     expect(i18n.global.locale.value).toBe(DEFAULT_LOCALE);
     expect(document.documentElement.lang).toBe(DEFAULT_LOCALE);
-    expect(window.localStorage.getItem('foldergram-locale')).toBeNull();
+    expect(window.localStorage.getItem('hypergram-locale')).toBeNull();
   });
 
   it('uses a supported browser locale when no saved locale exists', () => {
@@ -150,7 +150,7 @@ describe('useAppStore locale preferences', () => {
     expect(store.locale).toBe('es');
     expect(i18n.global.locale.value).toBe('es');
     expect(document.documentElement.lang).toBe('es');
-    expect(window.localStorage.getItem('foldergram-locale')).toBeNull();
+    expect(window.localStorage.getItem('hypergram-locale')).toBeNull();
   });
 
   it('normalizes Chinese browser locales to zh', () => {
@@ -162,7 +162,7 @@ describe('useAppStore locale preferences', () => {
     expect(store.locale).toBe('zh');
     expect(i18n.global.locale.value).toBe('zh');
     expect(document.documentElement.lang).toBe('zh');
-    expect(window.localStorage.getItem('foldergram-locale')).toBeNull();
+    expect(window.localStorage.getItem('hypergram-locale')).toBeNull();
   });
 
   it('normalizes region locales before persisting them', () => {
@@ -172,7 +172,7 @@ describe('useAppStore locale preferences', () => {
     expect(store.locale).toBe('zh');
     expect(i18n.global.locale.value).toBe('zh');
     expect(document.documentElement.lang).toBe('zh');
-    expect(window.localStorage.getItem('foldergram-locale')).toBe('zh');
+    expect(window.localStorage.getItem('hypergram-locale')).toBe('zh');
   });
 
   it('applies the saved app default locale after stats load when no local override exists', async () => {
@@ -186,7 +186,7 @@ describe('useAppStore locale preferences', () => {
     expect(store.locale).toBe('zh');
     expect(i18n.global.locale.value).toBe('zh');
     expect(document.documentElement.lang).toBe('zh');
-    expect(window.localStorage.getItem('foldergram-locale')).toBeNull();
+    expect(window.localStorage.getItem('hypergram-locale')).toBeNull();
   });
 
   it('applies the auth-status app default locale when no local override exists', () => {
@@ -199,11 +199,11 @@ describe('useAppStore locale preferences', () => {
     expect(store.locale).toBe('zh');
     expect(i18n.global.locale.value).toBe('zh');
     expect(document.documentElement.lang).toBe('zh');
-    expect(window.localStorage.getItem('foldergram-locale')).toBeNull();
+    expect(window.localStorage.getItem('hypergram-locale')).toBeNull();
   });
 
   it('keeps the browser local override ahead of the saved app default locale', async () => {
-    window.localStorage.setItem('foldergram-locale', 'es');
+    window.localStorage.setItem('hypergram-locale', 'es');
     fetchAdminStatsMock.mockResolvedValue(createAppStatus('zh'));
 
     const store = useAppStore();
@@ -213,11 +213,11 @@ describe('useAppStore locale preferences', () => {
     expect(store.locale).toBe('es');
     expect(i18n.global.locale.value).toBe('es');
     expect(document.documentElement.lang).toBe('es');
-    expect(window.localStorage.getItem('foldergram-locale')).toBe('es');
+    expect(window.localStorage.getItem('hypergram-locale')).toBe('es');
   });
 
   it('keeps the browser local override ahead of the auth-status app default locale', () => {
-    window.localStorage.setItem('foldergram-locale', 'es');
+    window.localStorage.setItem('hypergram-locale', 'es');
 
     const store = useAppStore();
     store.initializeLocale();
@@ -226,6 +226,6 @@ describe('useAppStore locale preferences', () => {
     expect(store.locale).toBe('es');
     expect(i18n.global.locale.value).toBe('es');
     expect(document.documentElement.lang).toBe('es');
-    expect(window.localStorage.getItem('foldergram-locale')).toBe('es');
+    expect(window.localStorage.getItem('hypergram-locale')).toBe('es');
   });
 });

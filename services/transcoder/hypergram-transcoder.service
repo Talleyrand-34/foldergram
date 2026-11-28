@@ -1,0 +1,35 @@
+[Unit]
+Description=Hypergram transcoder agent
+Documentation=https://github.com/Talleyrand-34/hypergram
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/node /opt/hypergram-transcoder/agent.mjs
+Restart=always
+RestartSec=5
+User=root
+
+Environment=NODE_ENV=production
+Environment=HYPERGRAM_TRANSCODER_HOST=0.0.0.0
+Environment=HYPERGRAM_TRANSCODER_PORT=8787
+Environment=HYPERGRAM_TRANSCODER_CONCURRENCY=2
+Environment=HYPERGRAM_TRANSCODER_QUEUE=32
+Environment=HYPERGRAM_TRANSCODER_TMP=/var/tmp/hypergram-transcoder
+Environment=HYPERGRAM_TRANSCODER_TIMEOUT_MS=1800000
+# The shared secret the Hypergram server sends as a bearer token.
+Environment=HYPERGRAM_TRANSCODER_TOKEN=change-me
+
+# The agent has to reach the render node to use the GPU.
+SupplementaryGroups=video render
+DeviceAllow=/dev/dri/renderD128 rw
+
+NoNewPrivileges=true
+PrivateTmp=false
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/tmp/hypergram-transcoder
+
+[Install]
+WantedBy=multi-user.target

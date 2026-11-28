@@ -269,7 +269,7 @@ using it:
 
 ## The numbers this is based on
 
-On the production host (CT <id>), at the time of writing:
+On the production host (CT &lt;id&gt;), at the time of writing:
 
 | | |
 | --- | --- |

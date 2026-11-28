@@ -1,24 +1,24 @@
 ---
 title: Installation
-description: Installation details, runtime expectations, and production build commands for Foldergram.
+description: Installation details, runtime expectations, and production build commands for Hypergram.
 ---
 
 # Installation
 
 ## Recommended: Docker Compose
 
-For most people, Docker Compose is the best way to install Foldergram.
+For most people, Docker Compose is the best way to install Hypergram.
 
 It uses the pre-built container image and already includes the media tooling
 needed for video support.
 
 ### 1. Create a working folder
 
-Create a folder for Foldergram and move into it:
+Create a folder for Hypergram and move into it:
 
 ```bash
-mkdir foldergram
-cd foldergram
+mkdir hypergram
+cd hypergram
 ```
 
 ### 2. Create `docker-compose.yml`
@@ -26,7 +26,7 @@ cd foldergram
 Download the Compose file:
 
 ```bash
-wget -O docker-compose.yml https://raw.githubusercontent.com/foldergram/foldergram/main/docker-compose.yml
+wget -O docker-compose.yml https://raw.githubusercontent.com/Talleyrand-34/hypergram/main/docker-compose.yml
 ```
 
 ### 3. Create your first gallery folder
@@ -40,7 +40,7 @@ mkdir -p data/gallery/example-album
 The layout should look like this:
 
 ```text
-foldergram/
+hypergram/
   docker-compose.yml
   data/
     gallery/
@@ -52,7 +52,7 @@ foldergram/
 Place photos and videos inside `data/gallery/example-album` or another folder
 under `data/gallery`.
 
-Foldergram ignores loose files placed directly in the gallery root, so use a
+Hypergram ignores loose files placed directly in the gallery root, so use a
 structure like this:
 
 ```text
@@ -67,7 +67,7 @@ data/
         porch.webp
 ```
 
-### 5. Start Foldergram
+### 5. Start Hypergram
 
 Run:
 
@@ -75,7 +75,7 @@ Run:
 docker compose up -d
 ```
 
-Container startup runs pending SQLite migrations automatically before the app
+Container startup runs pending migrations automatically before the app
 opens the library database.
 
 ### 6. Open the app
@@ -143,7 +143,7 @@ from the repository `Dockerfile`.
 
 ## Source install for development
 
-Use the source install when you want to develop Foldergram itself.
+Use the source install when you want to develop Hypergram itself.
 
 ```bash
 pnpm install
@@ -151,7 +151,7 @@ cp .env.example .env
 pnpm dev
 ```
 
-`pnpm dev` and `pnpm start` both run pending SQLite migrations automatically
+`pnpm dev` and `pnpm start` both run pending migrations automatically
 before the server opens the persistent database. Use `pnpm migrate` when you
 want to apply pending migrations without starting the rest of the app.
 
@@ -166,7 +166,7 @@ The shipped `.env.example` keeps the development ports aligned like this:
 | --- | --- |
 | Node.js 22 | Used across the workspace and CI configuration. |
 | `pnpm` | Matches the workspace scripts and lockfile. |
-| Writable local storage | Foldergram creates and maintains the gallery, database, thumbnails, and previews directories. |
+| Writable local storage | Hypergram creates and maintains the gallery, database, thumbnails, and previews directories. |
 | FFmpeg and FFprobe | Needed only when you run the app outside Docker and want supported video processing or animated AVIF image-sequence processing. The backend calls `ffprobe` for metadata and `ffmpeg` for video thumbnails, video previews, and animated AVIF derivatives. |
 
 ## Supported media
@@ -203,7 +203,7 @@ The shipped `.env.example` points at:
 | `SCAN_MEDIA_ERROR_MODE` | `skip` |
 
 `DATA_ROOT` is the base path for this layout. If you change only `DATA_ROOT`,
-Foldergram will look for `gallery`, `db`, `thumbnails`, and `previews`
+Hypergram will look for `gallery`, `db`, `thumbnails`, and `previews`
 under that directory unless you override those paths individually.
 Full scan error reports are written under `<DATA_ROOT>/scan-errors/` when skip
 mode records supported-media failures.
@@ -212,7 +212,7 @@ mode records supported-media failures.
 any folder with that name anywhere in the gallery tree; values with a slash
 match one exact relative path below `GALLERY_ROOT`.
 
-Foldergram resolves relative paths from the repository root.
+Hypergram resolves relative paths from the repository root.
 
 ## Production behavior
 
@@ -265,7 +265,7 @@ pnpm dev:docs
 
 On startup, the server checks storage availability and then decides whether to:
 
-- apply pending SQLite migrations before opening the persistent app database
+- apply pending migrations before opening the persistent app database
 - queue a startup scan for first-run indexing
 - keep using the existing index for already-initialized libraries
 - validate a relocated gallery root and refresh stored source paths when it still matches the indexed library
@@ -279,7 +279,7 @@ rebuild step.
 When a full library task runs, the UI reports discovery separately from later
 media-processing phases so long-running maintenance work stays understandable.
 
-If the configured database directory is unavailable, Foldergram falls back to an
+If the configured database directory is unavailable, Hypergram falls back to an
 in-memory SQLite database. If the gallery, thumbnails, or previews directories
 are unavailable, the library is reported as unavailable instead of serving stale
 filesystem assumptions.

@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Foldergram (CT <id> foldergram-app, 192.0.2.37) profiling. Where the time of the application goes: the requests, the cost of every query, the ratio that says whether the database is the bottleneck, and the flame graphs of the process (Pyroscope on obs-host). The app speaks OpenTelemetry only: it pushes to the Collector on the same host, the Collector re-exports the metrics as Prometheus on :8889 and alloy scrapes that into Mimir. App side: docs/telemetry.md in the foldergram repo.",
+  "description": "Hypergram (CT <id> hypergram-app, 192.0.2.37) profiling. Where the time of the application goes: the requests, the cost of every query, the ratio that says whether the database is the bottleneck, and the flame graphs of the process (Pyroscope on obs-host). The app speaks OpenTelemetry only: it pushes to the Collector on the same host, the Collector re-exports the metrics as Prometheus on :8889 and alloy scrapes that into Mimir. App side: docs/telemetry.md in the hypergram repo.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -43,7 +43,7 @@
       "title": "Tempo (traces)",
       "tooltip": "One request with its queries",
       "type": "link",
-      "url": "http://198.51.100.254/explore?left=%7B%22datasource%22%3A%22P214B5B846CF3925F%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20resource.service.name%20%3D%20%5C%22foldergram%5C%22%20%7D%22%2C%22limit%22%3A20%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-1h%22%2C%22to%22%3A%22now%22%7D%7D"
+      "url": "http://198.51.100.254/explore?left=%7B%22datasource%22%3A%22P214B5B846CF3925F%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20resource.service.name%20%3D%20%5C%22hypergram%5C%22%20%7D%22%2C%22limit%22%3A20%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-1h%22%2C%22to%22%3A%22now%22%7D%7D"
     }
   ],
   "panels": [
@@ -61,7 +61,7 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "**The question this dashboard answers: where does the time of Foldergram go, and what should be fixed first?**\n\n1. **Requests** - what the user waits for. The p95 per route says which endpoint is the slow one.\n2. **Database** - what each query costs. The table that eats the most seconds is the one to optimise (index, query, or *do it less often*).\n3. **The bottleneck** - the ratios. *DB time / request time* above 1 means the background worker (the AI analysis) costs more than the whole API; below 1 the database is a small part of the request and the rest is Node.js.\n4. **Profiles** - the flame graph of the process (Pyroscope): the wall graph shows the *waiting*, the CPU graph shows the *work*.\n\nThe SQL statement is never a label (one series per statement would blow up the backend), so the dashboard says **which table** is slow, not which query. The queries themselves are in the app: `http://192.0.2.37:4141/api/db` (admin), and the traces are in Tempo.",
+        "content": "**The question this dashboard answers: where does the time of Hypergram go, and what should be fixed first?**\n\n1. **Requests** - what the user waits for. The p95 per route says which endpoint is the slow one.\n2. **Database** - what each query costs. The table that eats the most seconds is the one to optimise (index, query, or *do it less often*).\n3. **The bottleneck** - the ratios. *DB time / request time* above 1 means the background worker (the AI analysis) costs more than the whole API; below 1 the database is a small part of the request and the rest is Node.js.\n4. **Profiles** - the flame graph of the process (Pyroscope): the wall graph shows the *waiting*, the CPU graph shows the *work*.\n\nThe SQL statement is never a label (one series per statement would blow up the backend), so the dashboard says **which table** is slow, not which query. The queries themselves are in the app: `http://192.0.2.37:4141/api/db` (admin), and the traces are in Tempo.",
         "mode": "markdown"
       },
       "pluginVersion": "13.1.0",
@@ -144,7 +144,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(foldergram_http_request_duration_milliseconds_bucket{route=~\"$route\"}[15m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(hypergram_http_request_duration_milliseconds_bucket{route=~\"$route\"}[15m])))",
           "instant": true,
           "legendFormat": "p95",
           "range": false,
@@ -208,7 +208,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_http_request_count_total{route=~\"$route\"}[15m]))",
+          "expr": "sum(rate(hypergram_http_request_count_total{route=~\"$route\"}[15m]))",
           "instant": true,
           "legendFormat": "rps",
           "range": false,
@@ -281,7 +281,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "(sum(rate(foldergram_http_request_count_total{route=~\"$route\", status_class=~\"4xx|5xx\"}[15m])) or vector(0)) / sum(rate(foldergram_http_request_count_total{route=~\"$route\"}[15m]))",
+          "expr": "(sum(rate(hypergram_http_request_count_total{route=~\"$route\", status_class=~\"4xx|5xx\"}[15m])) or vector(0)) / sum(rate(hypergram_http_request_count_total{route=~\"$route\"}[15m]))",
           "instant": true,
           "legendFormat": "errors",
           "range": false,
@@ -346,7 +346,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "topk(1, histogram_quantile(0.95, sum by (le, route) (rate(foldergram_http_request_duration_milliseconds_bucket{route=~\"$route\"}[15m]))) and on (route) (sum by (route) (rate(foldergram_http_request_duration_milliseconds_count{route=~\"$route\"}[15m])) > 0))",
+          "expr": "topk(1, histogram_quantile(0.95, sum by (le, route) (rate(hypergram_http_request_duration_milliseconds_bucket{route=~\"$route\"}[15m]))) and on (route) (sum by (route) (rate(hypergram_http_request_duration_milliseconds_count{route=~\"$route\"}[15m])) > 0))",
           "instant": true,
           "legendFormat": "{{route}}",
           "range": false,
@@ -411,7 +411,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(foldergram_http_request_duration_milliseconds_count{route=~\"$route\"})",
+          "expr": "sum(hypergram_http_request_duration_milliseconds_count{route=~\"$route\"})",
           "instant": true,
           "legendFormat": "samples",
           "range": false,
@@ -533,7 +533,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(foldergram_http_request_duration_milliseconds_bucket{route=~\"$route\"}[$__rate_interval]))) and on (route) (sum by (route) (rate(foldergram_http_request_duration_milliseconds_count{route=~\"$route\"}[$__rate_interval])) > 0)",
+          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(hypergram_http_request_duration_milliseconds_bucket{route=~\"$route\"}[$__rate_interval]))) and on (route) (sum by (route) (rate(hypergram_http_request_duration_milliseconds_count{route=~\"$route\"}[$__rate_interval])) > 0)",
           "legendFormat": "{{route}}",
           "range": true,
           "refId": "A"
@@ -633,7 +633,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (route) (rate(foldergram_http_request_duration_milliseconds_sum{route=~\"$route\"}[$__rate_interval])) / sum by (route) (rate(foldergram_http_request_duration_milliseconds_count{route=~\"$route\"}[$__rate_interval]))",
+          "expr": "sum by (route) (rate(hypergram_http_request_duration_milliseconds_sum{route=~\"$route\"}[$__rate_interval])) / sum by (route) (rate(hypergram_http_request_duration_milliseconds_count{route=~\"$route\"}[$__rate_interval]))",
           "legendFormat": "{{route}}",
           "range": true,
           "refId": "A"
@@ -733,7 +733,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (route) (rate(foldergram_http_request_count_total{route=~\"$route\"}[$__rate_interval]))",
+          "expr": "sum by (route) (rate(hypergram_http_request_count_total{route=~\"$route\"}[$__rate_interval]))",
           "legendFormat": "{{route}}",
           "range": true,
           "refId": "A"
@@ -800,7 +800,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "topk(10, histogram_quantile(0.95, sum by (le, route) (rate(foldergram_http_request_duration_milliseconds_bucket{route=~\"$route\"}[15m]))) and on (route) (sum by (route) (rate(foldergram_http_request_duration_milliseconds_count{route=~\"$route\"}[15m])) > 0))",
+          "expr": "topk(10, histogram_quantile(0.95, sum by (le, route) (rate(hypergram_http_request_duration_milliseconds_bucket{route=~\"$route\"}[15m]))) and on (route) (sum by (route) (rate(hypergram_http_request_duration_milliseconds_count{route=~\"$route\"}[15m])) > 0))",
           "instant": true,
           "legendFormat": "{{route}}",
           "range": false,
@@ -869,7 +869,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_http_request_count_total{route=~\"$route\"}[15m]))",
+          "expr": "sum(increase(hypergram_http_request_count_total{route=~\"$route\"}[15m]))",
           "instant": true,
           "legendFormat": "requests",
           "range": false,
@@ -976,7 +976,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(foldergram_db_query_duration_milliseconds_bucket{table=~\"$table\", operation=~\"$operation\"}[15m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(hypergram_db_query_duration_milliseconds_bucket{table=~\"$table\", operation=~\"$operation\"}[15m])))",
           "instant": true,
           "legendFormat": "p95",
           "range": false,
@@ -1040,7 +1040,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\"}[15m]))",
+          "expr": "sum(rate(hypergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\"}[15m]))",
           "instant": true,
           "legendFormat": "qps",
           "range": false,
@@ -1113,7 +1113,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m]))",
+          "expr": "sum(rate(hypergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m]))",
           "instant": true,
           "legendFormat": "db load",
           "range": false,
@@ -1186,7 +1186,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\", status=\"error\"}[1h])) or vector(0)",
+          "expr": "sum(increase(hypergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\", status=\"error\"}[1h])) or vector(0)",
           "instant": true,
           "legendFormat": "failed",
           "range": false,
@@ -1251,7 +1251,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "count(count by (table) (foldergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\"}))",
+          "expr": "count(count by (table) (hypergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\"}))",
           "instant": true,
           "legendFormat": "tables",
           "range": false,
@@ -1340,7 +1340,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "topk(12, sum by (table) (rate(foldergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m])))",
+          "expr": "topk(12, sum by (table) (rate(hypergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m])))",
           "instant": true,
           "legendFormat": "{{table}}",
           "range": false,
@@ -1408,7 +1408,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "topk(12, histogram_quantile(0.95, sum by (le, table) (rate(foldergram_db_query_duration_milliseconds_bucket{table=~\"$table\", operation=~\"$operation\"}[15m]))) and on (table) (sum by (table) (rate(foldergram_db_query_duration_milliseconds_count{table=~\"$table\", operation=~\"$operation\"}[15m])) > 0))",
+          "expr": "topk(12, histogram_quantile(0.95, sum by (le, table) (rate(hypergram_db_query_duration_milliseconds_bucket{table=~\"$table\", operation=~\"$operation\"}[15m]))) and on (table) (sum by (table) (rate(hypergram_db_query_duration_milliseconds_count{table=~\"$table\", operation=~\"$operation\"}[15m])) > 0))",
           "instant": true,
           "legendFormat": "{{table}}",
           "range": false,
@@ -1509,7 +1509,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (table) (rate(foldergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval]))",
+          "expr": "sum by (table) (rate(hypergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval]))",
           "legendFormat": "{{table}}",
           "range": true,
           "refId": "A"
@@ -1609,7 +1609,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (table) (rate(foldergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval]))",
+          "expr": "sum by (table) (rate(hypergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval]))",
           "legendFormat": "{{table}}",
           "range": true,
           "refId": "A"
@@ -1708,7 +1708,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (table) (rate(foldergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval])) / sum by (table) (rate(foldergram_db_query_duration_milliseconds_count{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval]))",
+          "expr": "sum by (table) (rate(hypergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval])) / sum by (table) (rate(hypergram_db_query_duration_milliseconds_count{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval]))",
           "legendFormat": "{{table}}",
           "range": true,
           "refId": "A"
@@ -1807,7 +1807,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, table) (rate(foldergram_db_query_duration_milliseconds_bucket{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval]))) and on (table) (sum by (table) (rate(foldergram_db_query_duration_milliseconds_count{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval])) > 0)",
+          "expr": "histogram_quantile(0.95, sum by (le, table) (rate(hypergram_db_query_duration_milliseconds_bucket{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval]))) and on (table) (sum by (table) (rate(hypergram_db_query_duration_milliseconds_count{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval])) > 0)",
           "legendFormat": "{{table}}",
           "range": true,
           "refId": "A"
@@ -1892,7 +1892,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m])) / sum(rate(foldergram_http_request_duration_milliseconds_sum{route=~\"$route\"}[15m]))",
+          "expr": "sum(rate(hypergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m])) / sum(rate(hypergram_http_request_duration_milliseconds_sum{route=~\"$route\"}[15m]))",
           "instant": true,
           "legendFormat": "ratio",
           "range": false,
@@ -1957,7 +1957,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m])) / sum(rate(foldergram_http_request_count_total{route=~\"$route\"}[15m])) * 1000",
+          "expr": "sum(rate(hypergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m])) / sum(rate(hypergram_http_request_count_total{route=~\"$route\"}[15m])) * 1000",
           "instant": true,
           "legendFormat": "ms",
           "range": false,
@@ -2030,7 +2030,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\"}[15m])) / sum(rate(foldergram_http_request_count_total{route=~\"$route\"}[15m]))",
+          "expr": "sum(rate(hypergram_db_query_count_total{table=~\"$table\", operation=~\"$operation\"}[15m])) / sum(rate(hypergram_http_request_count_total{route=~\"$route\"}[15m]))",
           "instant": true,
           "legendFormat": "queries",
           "range": false,
@@ -2095,7 +2095,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "topk(1, sum by (table) (rate(foldergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m]))) / scalar(sum(rate(foldergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m])))",
+          "expr": "topk(1, sum by (table) (rate(hypergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m]))) / scalar(sum(rate(hypergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[15m])))",
           "instant": true,
           "legendFormat": "share",
           "range": false,
@@ -2159,7 +2159,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "topk(1, histogram_quantile(0.95, sum by (le, table) (rate(foldergram_db_query_duration_milliseconds_bucket{table=~\"$table\", operation=~\"$operation\"}[15m]))) and on (table) (sum by (table) (rate(foldergram_db_query_duration_milliseconds_count{table=~\"$table\", operation=~\"$operation\"}[15m])) > 0))",
+          "expr": "topk(1, histogram_quantile(0.95, sum by (le, table) (rate(hypergram_db_query_duration_milliseconds_bucket{table=~\"$table\", operation=~\"$operation\"}[15m]))) and on (table) (sum by (table) (rate(hypergram_db_query_duration_milliseconds_count{table=~\"$table\", operation=~\"$operation\"}[15m])) > 0))",
           "instant": true,
           "legendFormat": "{{table}}",
           "range": false,
@@ -2258,12 +2258,12 @@
         {
           "targetBlank": true,
           "title": "Flame graph in Pyroscope",
-          "url": "http://198.51.100.254:4040/graph?query=foldergram%7B%7D"
+          "url": "http://198.51.100.254:4040/graph?query=hypergram%7B%7D"
         },
         {
           "targetBlank": true,
           "title": "Traces in Tempo",
-          "url": "http://198.51.100.254/explore?left=%7B%22datasource%22%3A%22P214B5B846CF3925F%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20resource.service.name%20%3D%20%5C%22foldergram%5C%22%20%7D%22%2C%22limit%22%3A20%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-1h%22%2C%22to%22%3A%22now%22%7D%7D"
+          "url": "http://198.51.100.254/explore?left=%7B%22datasource%22%3A%22P214B5B846CF3925F%22%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22queryType%22%3A%22traceql%22%2C%22query%22%3A%22%7B%20resource.service.name%20%3D%20%5C%22hypergram%5C%22%20%7D%22%2C%22limit%22%3A20%7D%5D%2C%22range%22%3A%7B%22from%22%3A%22now-1h%22%2C%22to%22%3A%22now%22%7D%7D"
         }
       ],
       "options": {
@@ -2293,7 +2293,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval])) * 1000",
+          "expr": "sum(rate(hypergram_db_query_duration_milliseconds_sum{table=~\"$table\", operation=~\"$operation\"}[$__rate_interval])) * 1000",
           "legendFormat": "database",
           "range": true,
           "refId": "A"
@@ -2304,7 +2304,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_http_request_duration_milliseconds_sum{route=~\"$route\"}[$__rate_interval])) * 1000",
+          "expr": "sum(rate(hypergram_http_request_duration_milliseconds_sum{route=~\"$route\"}[$__rate_interval])) * 1000",
           "legendFormat": "requests",
           "range": true,
           "refId": "B"
@@ -2331,7 +2331,7 @@
         "type": "grafana-pyroscope-datasource",
         "uid": "P02E4190217B50628"
       },
-      "description": "The wall clock of the process: it charges the time between two samples to the stack that was running, so **the waiting shows up**: `pg/lib/connection.js` is the time spent waiting for Postgres, `fs.readFile` the time spent on the disk.\n\nThe selector is the application name of the profiler (`PYROSCOPE_APPLICATION_NAME=foldergram`).",
+      "description": "The wall clock of the process: it charges the time between two samples to the stack that was running, so **the waiting shows up**: `pg/lib/connection.js` is the time spent waiting for Postgres, `fs.readFile` the time spent on the disk.\n\nThe selector is the application name of the profiler (`PYROSCOPE_APPLICATION_NAME=hypergram`).",
       "fieldConfig": {
         "defaults": {},
         "overrides": []
@@ -2362,7 +2362,7 @@
           "heatmapType": "individual",
           "includeExemplars": false,
           "includeHeatmap": false,
-          "labelSelector": "foldergram{}",
+          "labelSelector": "hypergram{}",
           "maxNodes": 32,
           "profileIdSelector": [],
           "profileTypeId": "wall:wall:nanoseconds:wall:nanoseconds",
@@ -2410,7 +2410,7 @@
           "heatmapType": "individual",
           "includeExemplars": false,
           "includeHeatmap": false,
-          "labelSelector": "foldergram{}",
+          "labelSelector": "hypergram{}",
           "maxNodes": 32,
           "profileIdSelector": [],
           "profileTypeId": "process_cpu:cpu:nanoseconds:cpu:nanoseconds",
@@ -2436,7 +2436,7 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "The application pushes a **continuous profile** to the Pyroscope of obs-host (`PYROSCOPE_SERVER_ADDRESS` in `/etc/systemd/system/foldergram.service.d/profiling.conf`); the flame graphs above are read from there.\n\n* [Flame graph in the Pyroscope UI](http://198.51.100.254:4040/graph?query=foldergram%7B%7D) - the same data with the full query language (tags, profile types, the table view).\n* [Traces in Tempo](http://198.51.100.254/explore) - one request with its queries as children (`http.request` -> `db.query`), which is where the *slow request* is explained.\n* [Slow queries of the app](http://192.0.2.37:4141/api/db) - the statements with their time, straight from the application (admin login).\n\n**If the flame graphs are empty**: Pyroscope indexes the profiles (the labels are there) but does not return the samples - see `docs/observability/foldergram-profiling-dashboard.md`.",
+        "content": "The application pushes a **continuous profile** to the Pyroscope of obs-host (`PYROSCOPE_SERVER_ADDRESS` in `/etc/systemd/system/hypergram.service.d/profiling.conf`); the flame graphs above are read from there.\n\n* [Flame graph in the Pyroscope UI](http://198.51.100.254:4040/graph?query=hypergram%7B%7D) - the same data with the full query language (tags, profile types, the table view).\n* [Traces in Tempo](http://198.51.100.254/explore) - one request with its queries as children (`http.request` -> `db.query`), which is where the *slow request* is explained.\n* [Slow queries of the app](http://192.0.2.37:4141/api/db) - the statements with their time, straight from the application (admin login).\n\n**If the flame graphs are empty**: Pyroscope indexes the profiles (the labels are there) but does not return the samples - see `docs/observability/hypergram-profiling-dashboard.md`.",
         "mode": "markdown"
       },
       "pluginVersion": "13.1.0",
@@ -2519,7 +2519,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_cache_hit_total[15m])) / clamp_min(sum(rate(foldergram_cache_hit_total[15m])) + sum(rate(foldergram_cache_miss_total[15m])), 0.0001)",
+          "expr": "sum(rate(hypergram_cache_hit_total[15m])) / clamp_min(sum(rate(hypergram_cache_hit_total[15m])) + sum(rate(hypergram_cache_miss_total[15m])), 0.0001)",
           "legendFormat": "hit rate",
           "range": false,
           "refId": "A",
@@ -2589,7 +2589,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(foldergram_cache_backend{backend=\"valkey\"})",
+          "expr": "sum(hypergram_cache_backend{backend=\"valkey\"})",
           "legendFormat": "valkey",
           "range": false,
           "refId": "A",
@@ -2655,7 +2655,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_cache_hit_total[5m])) + sum(rate(foldergram_cache_miss_total[5m]))",
+          "expr": "sum(rate(hypergram_cache_hit_total[5m])) + sum(rate(hypergram_cache_miss_total[5m]))",
           "legendFormat": "reads",
           "range": false,
           "refId": "A",
@@ -2725,7 +2725,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_cache_miss_total[5m]))",
+          "expr": "sum(rate(hypergram_cache_miss_total[5m]))",
           "legendFormat": "misses",
           "range": false,
           "refId": "A",
@@ -2791,7 +2791,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_cache_write_total[5m]))",
+          "expr": "sum(rate(hypergram_cache_write_total[5m]))",
           "legendFormat": "writes",
           "range": false,
           "refId": "A",
@@ -2865,7 +2865,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_cache_error_total[1h])) or vector(0)",
+          "expr": "sum(increase(hypergram_cache_error_total[1h])) or vector(0)",
           "legendFormat": "errors",
           "range": false,
           "refId": "A",
@@ -2957,7 +2957,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_cache_hit_total[5m]))",
+          "expr": "sum(rate(hypergram_cache_hit_total[5m]))",
           "legendFormat": "answered",
           "range": true,
           "refId": "A"
@@ -2968,7 +2968,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_cache_miss_total[5m]))",
+          "expr": "sum(rate(hypergram_cache_miss_total[5m]))",
           "legendFormat": "asked the database",
           "range": true,
           "refId": "B"
@@ -2979,7 +2979,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_cache_write_total[5m]))",
+          "expr": "sum(rate(hypergram_cache_write_total[5m]))",
           "legendFormat": "kept",
           "range": true,
           "refId": "C"
@@ -3070,7 +3070,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (backend) (foldergram_cache_backend)",
+          "expr": "sum by (backend) (hypergram_cache_backend)",
           "legendFormat": "{{backend}}",
           "range": true,
           "refId": "A"
@@ -3084,7 +3084,7 @@
   "refresh": "1m",
   "schemaVersion": 39,
   "tags": [
-    "foldergram",
+    "hypergram",
     "profiling",
     "ct-144"
   ],
@@ -3099,13 +3099,13 @@
           "type": "prometheus",
           "uid": "PAE45454D0EDB9216"
         },
-        "definition": "label_values(foldergram_http_request_count_total, route)",
+        "definition": "label_values(hypergram_http_request_count_total, route)",
         "includeAll": true,
         "multi": true,
         "name": "route",
         "options": [],
         "query": {
-          "query": "label_values(foldergram_http_request_count_total, route)",
+          "query": "label_values(hypergram_http_request_count_total, route)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 2,
@@ -3121,13 +3121,13 @@
           "type": "prometheus",
           "uid": "PAE45454D0EDB9216"
         },
-        "definition": "label_values(foldergram_db_query_count_total, table)",
+        "definition": "label_values(hypergram_db_query_count_total, table)",
         "includeAll": true,
         "multi": true,
         "name": "table",
         "options": [],
         "query": {
-          "query": "label_values(foldergram_db_query_count_total, table)",
+          "query": "label_values(hypergram_db_query_count_total, table)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 2,
@@ -3143,13 +3143,13 @@
           "type": "prometheus",
           "uid": "PAE45454D0EDB9216"
         },
-        "definition": "label_values(foldergram_db_query_count_total, operation)",
+        "definition": "label_values(hypergram_db_query_count_total, operation)",
         "includeAll": true,
         "multi": true,
         "name": "operation",
         "options": [],
         "query": {
-          "query": "label_values(foldergram_db_query_count_total, operation)",
+          "query": "label_values(hypergram_db_query_count_total, operation)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 2,
@@ -3163,7 +3163,7 @@
     "to": "now"
   },
   "timezone": "browser",
-  "title": "Foldergram - Profiling",
-  "uid": "foldergram-profiling",
+  "title": "Hypergram - Profiling",
+  "uid": "hypergram-profiling",
   "version": 3
 }

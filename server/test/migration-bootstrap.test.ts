@@ -120,7 +120,7 @@ describe.sequential('dbmate startup migrations', () => {
   }
 
   beforeAll(async () => {
-    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'foldergram-migrations-'));
+    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'hypergram-migrations-'));
   });
 
   beforeEach(async () => {
@@ -521,7 +521,7 @@ THIS IS NOT VALID SQL;
       await expect(import('../src/scripts/migrate.js')).rejects.toThrow('process.exit:1');
 
       expect(logErrorMock).toHaveBeenCalledWith(
-        'Database migration failed. Foldergram will not start until the issue is resolved.',
+        'Database migration failed. Hypergram will not start until the issue is resolved.',
         'process.exit:1'
       );
     } finally {

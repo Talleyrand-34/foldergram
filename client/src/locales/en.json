@@ -38,7 +38,7 @@
   "auth": {
     "gate": {
       "eyebrow": "Shared Password",
-      "title": "Unlock Foldergram",
+      "title": "Unlock Hypergram",
       "passwordLabel": "Password",
       "descriptionPassword": "This library accepts either the admin password or the viewer password for local access.",
       "descriptionAdmin": "This library is protected with the admin password for local and homelab access.",
@@ -62,7 +62,7 @@
   },
   "nav": {
     "primary": "Primary navigation",
-    "foldergramHome": "Foldergram home",
+    "hypergramHome": "Hypergram home",
     "home": "Home",
     "reels": "Reels",
     "search": "Search",
@@ -147,7 +147,7 @@
       "migration": {
         "eyebrow": "Stories Migration",
         "title": "This library may already use folders named stories",
-        "description": "Foldergram can now treat stories/ as profile stories and highlights by default. Choose whether to keep legacy folder behavior or switch to the new reserved stories mode, then rescan the library.",
+        "description": "Hypergram can now treat stories/ as profile stories and highlights by default. Choose whether to keep legacy folder behavior or switch to the new reserved stories mode, then rescan the library.",
         "dismissAria": "Dismiss stories migration notice",
         "useFeature": "Use Stories Feature",
         "keepLegacy": "Keep Legacy Behavior",
@@ -446,7 +446,7 @@
       "deletionRecovery": {
         "eyebrow": "Deletion Recovery Warning",
         "title": "{count} permanent deletion needs attention",
-        "description": "Foldergram could not safely finish or roll back the operation. The quarantined files and journal were left untouched. The server and library remain available.",
+        "description": "Hypergram could not safely finish or roll back the operation. The quarantined files and journal were left untouched. The server and library remain available.",
         "postLabel": "Post {postId}"
       },
       "scanWarning": {
@@ -501,7 +501,7 @@
         "description": "The admin password is stored as a one-way hash and unlocks this browser with a signed session cookie.",
         "buttonLoading": "Enabling...",
         "buttonIdle": "Enable Admin Password",
-        "success": "The admin password is now enabled for this Foldergram instance.",
+        "success": "The admin password is now enabled for this Hypergram instance.",
         "error": "Unable to enable the admin password."
       },
       "change": {
@@ -542,7 +542,7 @@
         "summaryCopy": {
           "enableAdminFirst": "Viewer access settings become available after the admin password is enabled.",
           "viewerPasswordEnabled": "Viewers can sign in with the separate viewer password, use shared likes, and browse without admin controls. To replace that password, enter a new one below. The current viewer password is not required.",
-          "publicEnabled": "Anyone who can reach this Foldergram can browse without logging in. Favorites stay in the current browser only, and admins can elevate from More with the admin password.",
+          "publicEnabled": "Anyone who can reach this Hypergram can browse without logging in. Favorites stay in the current browser only, and admins can elevate from More with the admin password.",
           "off": "Only the admin password can unlock the app right now. Turn on viewer password mode below if you want a browsing-only login."
         },
         "helper": {
@@ -571,7 +571,7 @@
       "danger": {
         "title": "Danger Zone",
         "disableTitle": "Disable admin password",
-        "disableDescription": "Turn the admin password back off for this Foldergram instance.",
+        "disableDescription": "Turn the admin password back off for this Hypergram instance.",
         "showForm": "Disable Access",
         "hideForm": "Hide Form",
         "buttonLoading": "Disabling...",
@@ -636,7 +636,7 @@
       "viewLikes": "View likes",
       "viewFavorites": "View favorites",
       "openFolder": "Open",
-      "openSourceText": "Foldergram is open source.",
+      "openSourceText": "Hypergram is open source.",
       "viewOnGitHub": "View on GitHub"
     },
     "rebuildNotice": {

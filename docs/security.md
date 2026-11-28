@@ -1,15 +1,15 @@
 ---
 title: Security
-description: The real security posture of Foldergram, including admin/viewer/public access control, mutation trust checks, and local-only caveats.
+description: The real security posture of Hypergram, including admin/viewer/public access control, mutation trust checks, and local-only caveats.
 ---
 
 # Security
 
-Foldergram is built for local-only and self-hosted browsing.
+Hypergram is built for local-only and self-hosted browsing.
 Its security model is intentionally narrow even though it now supports an
 optional admin/viewer/public access gate for homelab and LAN use.
 
-## What Foldergram assumes
+## What Hypergram assumes
 
 - you run it on your own machine or behind a trusted local-network or reverse-proxy setup
 - the app is not exposed directly to the public internet without additional protection
@@ -17,7 +17,7 @@ optional admin/viewer/public access gate for homelab and LAN use.
 
 ## Password protection
 
-Foldergram can optionally protect the library from the Settings page with:
+Hypergram can optionally protect the library from the Settings page with:
 
 - an `admin` password for full access
 - an optional separate `viewer` password for browse-only access
@@ -25,13 +25,13 @@ Foldergram can optionally protect the library from the Settings page with:
 
 When enabled:
 
-- Foldergram stores one-way password hashes, salts, and session metadata in SQLite `app_settings`
+- Hypergram stores one-way password hashes, salts, and session metadata in the `app_settings` table
 - the browser unlocks access with a signed `HttpOnly` session cookie
 - the session payload carries the current role (`admin` or `viewer`)
 - `/api` routes require that session, except for `GET /api/health`, `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/unlock-admin`, and `POST /api/auth/logout`
 - generated media under `/thumbnails` and `/previews` also require that session unless public viewer mode is enabled
 - in `viewer_access_mode=public`, safe read routes and generated media can be browsed anonymously
-- anonymous public favorites stay in the browser and never write into SQLite likes
+- anonymous public favorites stay in the browser and never write into the likes table
 - authenticated API and media responses are marked `Cache-Control: no-store` and `Vary: Cookie`
 - the production service worker skips caching protected thumbnail and preview responses
 - admin-only routes reject `viewer` and `anonymous` sessions with `403` or `401` depending on auth state
@@ -46,7 +46,7 @@ All mutating API routes pass through `requireTrustedMutationRequest`.
 
 That middleware does two things:
 
-1. Requires `x-foldergram-intent: 1`
+1. Requires `x-hypergram-intent: 1`
 2. Rejects non-loopback `Origin` or `Referer` values when those headers are present
 
 Allowed hostnames are:
@@ -81,7 +81,7 @@ It is especially relevant for:
 
 ## Path confinement
 
-Foldergram does not serve arbitrary filesystem paths from the client.
+Hypergram does not serve arbitrary filesystem paths from the client.
 
 ### Original-file serving
 
@@ -109,7 +109,7 @@ throws instead of deleting blindly.
 
 ## Storage availability behavior
 
-On startup, Foldergram checks:
+On startup, Hypergram checks:
 
 - gallery directory
 - thumbnails directory
@@ -124,7 +124,7 @@ This is a resilience measure, not a security feature.
 
 ## Rate limiting
 
-Foldergram includes small in-memory rate limiters for:
+Hypergram includes small in-memory rate limiters for:
 
 - authentication attempts
 - admin mutation routes such as rescan and rebuild operations
@@ -134,7 +134,7 @@ basic abuse reduction, not for hardened distributed deployments.
 
 ## Important limitations
 
-Foldergram does **not** currently provide:
+Hypergram does **not** currently provide:
 
 - multi-user authentication
 - per-user authorization
@@ -146,7 +146,7 @@ Foldergram does **not** currently provide:
 
 ## Practical advice
 
-Use Foldergram like a local app:
+Use Hypergram like a local app:
 
 - use strong, different admin and viewer passwords if you expose it on a homelab or LAN
 - remember that public viewer mode exposes the library to anyone who can reach the app
@@ -159,13 +159,13 @@ Use Foldergram like a local app:
 ## A precise caveat about headers
 
 If a mutating request omits both `Origin` and `Referer`, the middleware still
-accepts it as long as `x-foldergram-intent: 1` is present. That is acceptable
+accepts it as long as `x-hypergram-intent: 1` is present. That is acceptable
 for the current local-only model, but it is one reason these checks should not
 be described as a full remote-hardening story.
 
-## What Foldergram does not try to be
+## What Hypergram does not try to be
 
-Foldergram is not attempting to be:
+Hypergram is not attempting to be:
 
 - a cloud photo product
 - a multi-user NAS portal

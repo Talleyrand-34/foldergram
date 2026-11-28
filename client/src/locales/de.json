@@ -38,7 +38,7 @@
   "auth": {
     "gate": {
       "eyebrow": "Gemeinsames Passwort",
-      "title": "Foldergram entsperren",
+      "title": "Hypergram entsperren",
       "passwordLabel": "Passwort",
       "descriptionPassword": "Diese Bibliothek akzeptiert für den lokalen Zugriff entweder das Admin-Passwort oder das Betrachter-Passwort.",
       "descriptionAdmin": "Diese Bibliothek ist für den lokalen und Homelab-Zugriff mit dem Admin-Passwort geschützt.",
@@ -62,7 +62,7 @@
   },
   "nav": {
     "primary": "Hauptnavigation",
-    "foldergramHome": "Foldergram-Startseite",
+    "hypergramHome": "Hypergram-Startseite",
     "home": "Start",
     "reels": "Reels",
     "search": "Suche",
@@ -147,7 +147,7 @@
       "migration": {
         "eyebrow": "Stories-Migration",
         "title": "Diese Bibliothek verwendet möglicherweise bereits Ordner namens stories",
-        "description": "Foldergram kann stories/ jetzt standardmäßig als Profil-Stories und Highlights behandeln. Wähle, ob das bisherige Ordnerverhalten beibehalten oder auf den neuen reservierten Stories-Modus umgestellt werden soll, und scanne die Bibliothek anschließend erneut.",
+        "description": "Hypergram kann stories/ jetzt standardmäßig als Profil-Stories und Highlights behandeln. Wähle, ob das bisherige Ordnerverhalten beibehalten oder auf den neuen reservierten Stories-Modus umgestellt werden soll, und scanne die Bibliothek anschließend erneut.",
         "dismissAria": "Hinweis zur Stories-Migration ausblenden",
         "useFeature": "Stories-Funktion verwenden",
         "keepLegacy": "Bisheriges Verhalten beibehalten",
@@ -446,7 +446,7 @@
       "deletionRecovery": {
         "eyebrow": "Warnung zur Löschwiederherstellung",
         "title": "Endgültige Löschungen erfordern Aufmerksamkeit: {count}",
-        "description": "Foldergram konnte den Vorgang weder sicher abschließen noch zurücksetzen. Die in Quarantäne verschobenen Dateien und das Journal wurden nicht verändert. Server und Bibliothek bleiben verfügbar.",
+        "description": "Hypergram konnte den Vorgang weder sicher abschließen noch zurücksetzen. Die in Quarantäne verschobenen Dateien und das Journal wurden nicht verändert. Server und Bibliothek bleiben verfügbar.",
         "postLabel": "Beitrag {postId}"
       },
       "scanWarning": {
@@ -501,7 +501,7 @@
         "description": "Das Admin-Passwort wird als Einweg-Hash gespeichert und entsperrt diesen Browser mit einem signierten Sitzungscookie.",
         "buttonLoading": "Wird aktiviert...",
         "buttonIdle": "Admin-Passwort aktivieren",
-        "success": "Das Admin-Passwort ist jetzt für diese Foldergram-Instanz aktiviert.",
+        "success": "Das Admin-Passwort ist jetzt für diese Hypergram-Instanz aktiviert.",
         "error": "Das Admin-Passwort konnte nicht aktiviert werden."
       },
       "change": {
@@ -542,7 +542,7 @@
         "summaryCopy": {
           "enableAdminFirst": "Die Einstellungen für den Betrachterzugriff stehen zur Verfügung, sobald das Admin-Passwort aktiviert ist.",
           "viewerPasswordEnabled": "Betrachter können sich mit dem separaten Betrachter-Passwort anmelden, gemeinsame Likes nutzen und ohne Admin-Steuerelemente stöbern. Um dieses Passwort zu ersetzen, gib unten ein neues ein. Das aktuelle Betrachter-Passwort wird nicht benötigt.",
-          "publicEnabled": "Jeder, der dieses Foldergram erreichen kann, kann ohne Anmeldung stöbern. Favoriten bleiben nur im aktuellen Browser gespeichert, und Admins können sich unter „Mehr“ mit dem Admin-Passwort höhere Rechte verschaffen.",
+          "publicEnabled": "Jeder, der dieses Hypergram erreichen kann, kann ohne Anmeldung stöbern. Favoriten bleiben nur im aktuellen Browser gespeichert, und Admins können sich unter „Mehr“ mit dem Admin-Passwort höhere Rechte verschaffen.",
           "off": "Derzeit kann nur das Admin-Passwort die App entsperren. Aktiviere unten den Modus mit Betrachter-Passwort, wenn du eine Anmeldung nur zum Ansehen möchtest."
         },
         "helper": {
@@ -571,7 +571,7 @@
       "danger": {
         "title": "Gefahrenbereich",
         "disableTitle": "Admin-Passwort deaktivieren",
-        "disableDescription": "Schaltet das Admin-Passwort für diese Foldergram-Instanz wieder aus.",
+        "disableDescription": "Schaltet das Admin-Passwort für diese Hypergram-Instanz wieder aus.",
         "showForm": "Zugriffsschutz deaktivieren",
         "hideForm": "Formular ausblenden",
         "buttonLoading": "Wird deaktiviert...",
@@ -636,7 +636,7 @@
       "viewLikes": "Likes anzeigen",
       "viewFavorites": "Favoriten anzeigen",
       "openFolder": "Öffnen",
-      "openSourceText": "Foldergram ist Open Source.",
+      "openSourceText": "Hypergram ist Open Source.",
       "viewOnGitHub": "Auf GitHub ansehen"
     },
     "rebuildNotice": {

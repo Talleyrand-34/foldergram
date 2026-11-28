@@ -2,7 +2,7 @@
 
 **Status:** research + plan only. No implementation.
 **All platform claims checked on 2026-11-02** (see [S1]–[S16] for exact URLs).
-**Repo facts** in this document were read directly from the working tree at `/home/<user>/Documents/test/foldergram` (paths + line numbers cited inline).
+**Repo facts** in this document were read directly from the working tree at `/home/&lt;user&gt;/Documents/test/hypergram` (paths + line numbers cited inline).
 
 ---
 
@@ -10,13 +10,13 @@
 
 **Yes, with caveats — viable on Android Chrome today, and the app already satisfies the PWA precondition.**
 
-`navigator.share({ files: [File] })` is supported in Android Chrome from **v76** [S1][S3], in a plain browser tab as well as an installed PWA [S8][S12], and Foldergram **already ships a web app manifest with `display: "standalone"` and a registered service worker** (`client/public/manifest.webmanifest`, `client/public/sw.js`, `client/src/main.ts:88-93`), so **no PWA-ification work is required**. The feature is ~1 new client component plus a thin fetch helper; the server needs **no changes at all** for the happy path.
+`navigator.share({ files: [File] })` is supported in Android Chrome from **v76** [S1][S3], in a plain browser tab as well as an installed PWA [S8][S12], and Hypergram **already ships a web app manifest with `display: "standalone"` and a registered service worker** (`client/public/manifest.webmanifest`, `client/public/sw.js`, `client/src/main.ts:88-93`), so **no PWA-ification work is required**. The feature is ~1 new client component plus a thin fetch helper; the server needs **no changes at all** for the happy path.
 
-**The single biggest caveat is a hard 50 MiB / 10-file browser limit that the page cannot negotiate:** Chromium rejects a share whose total payload exceeds `50 * 1024 * 1024` bytes (52,428,800 bytes) with `NotAllowedError` *before* the OS share sheet ever opens [S5][S6]. Foldergram's library explicitly holds large videos (the task brief calls out "hundreds of MB"), so a large fraction of reels will simply not be shareable as files. Second-biggest caveat, and the one that shapes the UI: **the share call must happen inside a live user gesture, and Chromium's transient activation window is 5 seconds** [S7][S9][S10] — so you cannot "download the file, then share it" for anything that takes longer than a few seconds to transfer.
+**The single biggest caveat is a hard 50 MiB / 10-file browser limit that the page cannot negotiate:** Chromium rejects a share whose total payload exceeds `50 * 1024 * 1024` bytes (52,428,800 bytes) with `NotAllowedError` *before* the OS share sheet ever opens [S5][S6]. Hypergram's library explicitly holds large videos (the task brief calls out "hundreds of MB"), so a large fraction of reels will simply not be shareable as files. Second-biggest caveat, and the one that shapes the UI: **the share call must happen inside a live user gesture, and Chromium's transient activation window is 5 seconds** [S7][S9][S10] — so you cannot "download the file, then share it" for anything that takes longer than a few seconds to transfer.
 
 Two more concrete Android-specific facts that shape the design:
 
-- **Chrome only accepts a fixed allowlist of extensions/MIME types.** `.mov` and `.mkv` — both of which Foldergram indexes and serves (`server/src/utils/image-utils.ts:50-73` maps them to `video/quicktime` / `video/x-matroska`) — are **not** in Chromium's `PERMITTED_EXTENSIONS` or `PERMITTED_MIME_TYPES`, so those files can never be shared as files from a web page on Android, no matter how the client labels them [S6].
+- **Chrome only accepts a fixed allowlist of extensions/MIME types.** `.mov` and `.mkv` — both of which Hypergram indexes and serves (`server/src/utils/image-utils.ts:50-73` maps them to `video/quicktime` / `video/x-matroska`) — are **not** in Chromium's `PERMITTED_EXTENSIONS` or `PERMITTED_MIME_TYPES`, so those files can never be shared as files from a web page on Android, no matter how the client labels them [S6].
 - **iOS Safari does support file sharing** (Safari / iOS Safari 14+) [S1], so the feature is not Android-only — but its file-type allowlist is narrower and its activation rules are stricter [S11][S14].
 
 ---
@@ -41,7 +41,7 @@ Sources are MDN browser-compat-data (`api/Navigator.json`, `api/UserActivation.j
 ### Supporting facts
 
 - **[VERIFIED]** The API is `[SecureContext]` — it only exists over HTTPS (or `http://localhost`) [S4][S11]. `navigator.share` is `undefined` on a plain-HTTP LAN origin.
-- **[VERIFIED]** A third-party iframe needs `allow="web-share"`; Foldergram is first-party, so this does not apply [S11].
+- **[VERIFIED]** A third-party iframe needs `allow="web-share"`; Hypergram is first-party, so this does not apply [S11].
 - **[VERIFIED]** `navigator.userActivation.isActive` is available to implement the "is the gesture still alive?" check: Chrome/Chrome Android 72+, Safari/iOS 16.4+, Firefox 120+ [S2].
 - **[VERIFIED]** The spec explicitly leaves payload interpretation to the receiving app: "the meaning of the payload is at the discretion of the share target" [S4]. In practice some apps (notably iOS Messages in the W3C issue tracker) drop the file and keep the text/URL, and vice-versa [S13].
 
@@ -59,7 +59,7 @@ Sources are MDN browser-compat-data (`api/Navigator.json`, `api/UserActivation.j
 | Limit | Value | Enforced by | Failure mode |
 |---|---|---|---|
 | Max total bytes in one `share()` call | **52,428,800 bytes (50 MiB)** | Blink renderer, `kMaxSharedFileBytes = 50U * 1024 * 1024` [S5]; re-checked browser-side as `MAX_SHARED_FILE_BYTES = 50 * 1024 * 1024` [S6] | Console warning `"Share too large"` + `DOMException` `NotAllowedError` ("Permission denied"). **The share sheet never opens.** |
-| Max files per call | **10** | `kMaxSharedFileCount = 10` [S5]; `MAX_SHARED_FILE_COUNT = 10` [S6] | Same as above. Irrelevant for Foldergram (1 file). |
+| Max files per call | **10** | `kMaxSharedFileCount = 10` [S5]; `MAX_SHARED_FILE_COUNT = 10` [S6] | Same as above. Irrelevant for Hypergram (1 file). |
 | Max `title` length | 16,384 chars | `kMaxTitleLength = 16U * 1024` [S5] | `NotAllowedError`. |
 | Max `text` length | **122,880 chars on Android** (1,048,576 elsewhere) | `kMaxTextLength = 120U * 1024` under `#if defined(OS_ANDROID)` [S5] | `NotAllowedError`. |
 | Max `url` length | 16,384 chars | `kMaxUrlLength = 16U * 1024` [S5] | `NotAllowedError`. |
@@ -75,9 +75,9 @@ From `PERMITTED_EXTENSIONS` / `PERMITTED_MIME_TYPES` in `components/browser_ui/w
 
 Both checks must pass. The MIME check is against **the `type` you put on the JS `File` object** (`blob.contentType`), which the page controls; the extension check is against **the filename** you put on the `File`.
 
-**Impact on Foldergram** (`server/src/utils/image-utils.ts:50-73` is the server's own extension→MIME table):
+**Impact on Hypergram** (`server/src/utils/image-utils.ts:50-73` is the server's own extension→MIME table):
 
-| Foldergram extension | Server MIME | Extension permitted? | MIME permitted? | Shareable as a file? |
+| Hypergram extension | Server MIME | Extension permitted? | MIME permitted? | Shareable as a file? |
 |---|---|---|---|---|
 | `.jpg` / `.jpeg` | `image/jpeg` | ✅ | ✅ | **Yes** |
 | `.png` | `image/png` | ✅ | ✅ | **Yes** |
@@ -100,7 +100,7 @@ A shared filename is rejected unless **all** hold:
 4. Has no leading/trailing whitespace and does not end with `.`.
 5. Has an extension present in `PERMITTED_EXTENSIONS`.
 
-Foldergram's `images.filename` is already a bare basename — the scanner stores `filename: path.basename(file.absolutePath)` (`server/src/services/scanner-service.ts:2584, 2672, 2697`) — so rule 3 is satisfied by construction. Rules 2/4/5 are not guaranteed by the current data.
+Hypergram's `images.filename` is already a bare basename — the scanner stores `filename: path.basename(file.absolutePath)` (`server/src/services/scanner-service.ts:2584, 2672, 2697`) — so rule 3 is satisfied by construction. Rules 2/4/5 are not guaranteed by the current data.
 
 ### 3.4 User-gesture requirement
 
@@ -226,7 +226,7 @@ Create `client/src/utils/share-media.ts`:
 - `SHARE_PERMITTED_EXTENSIONS: ReadonlySet<string>` — the 42 extensions from [S6].
 - `SHARE_PERMITTED_MIME_TYPES: ReadonlySet<string>` — the 29 MIME types from [S6].
 - `isShareableFileName(name: string): boolean` — implements Chromium's `isDangerousFilename` rules 1-5.
-- `buildShareFileName(filename: string): string` — sanitises a Foldergram `filename` into a shareable basename.
+- `buildShareFileName(filename: string): string` — sanitises a Hypergram `filename` into a shareable basename.
 - `canShareFiles(): boolean` — `typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function'`.
 - `probeShareSupport(mimeType: string, name: string): boolean` — `navigator.canShare({ files: [new File([], name, { type: mimeType })] })`.
 
@@ -283,11 +283,11 @@ Add a short section to `docs/features.md` describing the share behaviour and the
 
 So **the "Share as file" button works in a normal Chrome tab on Android, with no install**.
 
-### 6.2 Does Foldergram already qualify as a PWA?
+### 6.2 Does Hypergram already qualify as a PWA?
 
 **Yes, and that matters for two secondary reasons** (being installable is not required for `share()`, but it is what makes the app feel native and what makes `share()` feel native too):
 
-| Requirement | Foldergram's state | Evidence |
+| Requirement | Hypergram's state | Evidence |
 |---|---|---|
 | Web app manifest, served | ✅ `client/public/manifest.webmanifest`, linked from `client/index.html` (`<link rel="manifest" href="/manifest.webmanifest">`) | read from `client/index.html` |
 | `display: "standalone"` | ✅ present | `client/public/manifest.webmanifest` |
@@ -300,14 +300,14 @@ So **the "Share as file" button works in a normal Chrome tab on Android, with no
 
 Two manifest gaps worth closing *while we are here* (both optional for this feature):
 
-- **`share_target`** — adding a `share_target` handler would let Foldergram **receive** shared photos/videos (Android only, and only once installed) [S12]. That is a separate feature; not required for sending.
+- **`share_target`** — adding a `share_target` handler would let Hypergram **receive** shared photos/videos (Android only, and only once installed) [S12]. That is a separate feature; not required for sending.
 - **`id`** — adding `"id": "/"` makes the install identity stable across releases. Cheap insurance.
 
 ### 6.3 The real deployment blocker: HTTPS
 
 **[VERIFIED]** `navigator.share` and `navigator.canShare` are `[SecureContext]` [S4][S11]. The two internal test instances are plain-HTTP LAN addresses (`http://192.0.2.163`, `http://192.0.2.37` per `CLAUDE.md`), and a non-`localhost` HTTP origin is **not** a secure context. On those URLs `navigator.share` is `undefined` and the feature is simply absent.
 
-**[VERIFIED]** `docs/deployment.md:185` already states: *"Foldergram does not handle TLS or virtual hosting itself. Put a reverse proxy in front for HTTPS"*, and the public demo is `https://foldergram.intentdeep.com/` (`docs/.vitepress/config.ts:49`). So the shipping deployment is fine.
+**[VERIFIED]** `docs/deployment.md:185` already states: *"Hypergram does not handle TLS or virtual hosting itself. Put a reverse proxy in front for HTTPS"*, and the public demo is `https://hypergram.example.com/` (`docs/.vitepress/config.ts:49`). So the shipping deployment is fine.
 
 **Action:** the share button must be gated on `window.isSecureContext` as well as on `navigator.share` existing, and the QA plan must be run against an **HTTPS** origin (the public demo domain, or a tunnel/proxy in front of the LAN instance).
 
@@ -326,7 +326,7 @@ Two manifest gaps worth closing *while we are here* (both optional for this feat
 | R3 | A `.mov` or `.mkv` original can never be shared as a file on Android, but the user expects the button to work. | §3.2 — Chromium allowlist [S6] | Medium | Gate on the allowlist before rendering the file-share affordance; offer link share instead. Do not rename the file to fake a permitted container. |
 | R4 | The shared filename is rejected by Chromium (`..`, `/`, trailing dot, bad extension). | §3.3 — filename rules [S6] | Medium | Sanitise through `buildShareFileName()` and re-check with `isShareableFileName()` before constructing the `File`. |
 | R5 | Receiving apps drop the file (or the URL) and keep only the other half of the payload. | §3.5 / spec [S4][S13] | Medium | Send **only** `files` (plus `title`) for the file-share path, so an app that ignores the file has nothing else to show; do **not** mix `url` and `files` in the same call — the W3C issue tracker documents inconsistent handling of mixed payloads [S13]. |
-| R6 | The feature is completely absent over plain HTTP (LAN instances). | §6.3 — `[SecureContext]` [S4][S11] | Medium | Gate on `window.isSecureContext`; document that the feature requires the HTTPS deployment; QA against `https://foldergram.intentdeep.com/` or a proxy. |
+| R6 | The feature is completely absent over plain HTTP (LAN instances). | §6.3 — `[SecureContext]` [S4][S11] | Medium | Gate on `window.isSecureContext`; document that the feature requires the HTTPS deployment; QA against `https://hypergram.example.com/` or a proxy. |
 | R7 | Memory blow-up: a memoised 50 MiB `File` per item, several items deep. | §3.1 | Medium | Bound the memo to 2-3 entries; never cache anything above the size cap; drop the entry after a successful share. |
 | R8 | The receiving app can't read the content URI (missing temporary grant, or a hostile/over-strict target). | §3.5 | Low | Out of the page's control — Chromium owns the grant. Surface `DataError` as an inline message and let the user retry with a different target. |
 | R9 | `share()` returns before the target app has actually received the data ("fire and forget"). | §3.5 / spec [S4] | Low | Do not show a "shared successfully" toast. The promise resolving means the OS accepted the payload, not that WhatsApp sent it. |
@@ -341,10 +341,10 @@ Two manifest gaps worth closing *while we are here* (both optional for this feat
 
 1. **Should the button be visible-but-disabled, or hidden, when file sharing is unavailable?** Recommendation: **hidden**, because the download anchor is already one tap away and a disabled control is a dead end. But a visible button that explains *why* ("not supported on this browser") may be better for discoverability. — *Needs a product call.*
 2. **Should a file above 50 MiB fall back to link share automatically, or should the app refuse and let the user pick?** Recommendation: automatic link-share fallback with a clear label. — *Needs a product call.*
-3. **Should we invest in PWA-ification beyond what's already there?** The manifest + SW already exist, so the answer for *this* feature is "no work needed". But adding `share_target` would let Foldergram **receive** shared media into the library, which is arguably the bigger win. — *Separate feature, needs scoping.*
+3. **Should we invest in PWA-ification beyond what's already there?** The manifest + SW already exist, so the answer for *this* feature is "no work needed". But adding `share_target` would let Hypergram **receive** shared media into the library, which is arguably the bigger win. — *Separate feature, needs scoping.*
 4. **How should `.m4v` be handled?** The extension is permitted but `video/x-m4v` is not a permitted MIME type [S6]. Options: (a) label `.m4v` as `video/mp4` (the containers are close relatives and many apps accept it), (b) refuse file-share for `.m4v`. — *Needs a call; (a) is my recommendation but it is a small lie about the MIME type.*
 5. **Should the share include the caption or a link alongside the file?** Recommendation: **no** — see R5; mixing `files` with `url`/`text` produces inconsistent behaviour in receiving apps [S13]. But some users want a caption. — *Needs a product call.*
-6. **Multi-select share?** The API allows up to 10 files [S5]. Foldergram has multi-select in the library/trash views. Out of scope for v1; the limit allows it later. — *Confirm deferral.*
+6. **Multi-select share?** The API allows up to 10 files [S5]. Hypergram has multi-select in the library/trash views. Out of scope for v1; the limit allows it later. — *Confirm deferral.*
 7. **Do we want a server-side `Content-Disposition` on the plain `/api/originals/:id` route?** Not required for sharing (the `File` name comes from the JS side), and adding it would change the behaviour of the existing "open original" link. — *Recommendation: don't.*
 8. **Which surfaces get the button first?** This plan proposes reels + post viewer. `FeedCard.vue` (menu), `StoriesModal.vue`, `ExploreGrid.vue` and `PostView`'s more-options menu are candidates. — *Scope decision.*
 
@@ -359,7 +359,7 @@ Two manifest gaps worth closing *while we are here* (both optional for this feat
 | `<link rel="manifest">`, `mobile-web-app-capable`, `apple-*` metas, theme-color | `client/index.html` |
 | SW registration (PROD only) | `client/src/main.ts:88-93` |
 | No PWA plugin; manifest + SW are static files in `public/` | `client/vite.config.ts` |
-| `requestJson` (JSON only, `credentials: 'same-origin'`, `x-foldergram-intent` on mutations) | `client/src/api/http.ts` |
+| `requestJson` (JSON only, `credentials: 'same-origin'`, `x-hypergram-intent` on mutations) | `client/src/api/http.ts` |
 | `getOriginalMediaUrl(id)` → `/api/originals/${id}`; `getOriginalMediaDownloadUrl(id)` → `?download=1` | `client/src/utils/original-media.ts` |
 | `FeedItem` (has `filename`, `mediaType`; **no** `mimeType`/`fileSize`); `ImageDetail extends FeedItem` (has `mimeType`, `fileSize`, `originalUrl`) | `client/src/types/api.ts:69-91`, `:333-344` |
 | Reels rail: like / bookmark / info / **download `<a>`** / folder link | `client/src/components/ReelActionRail.vue:1-58` |

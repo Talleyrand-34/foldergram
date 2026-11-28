@@ -121,7 +121,7 @@ describe('db telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const duration = collected.get('foldergram.db.query.duration');
+    const duration = collected.get('hypergram.db.query.duration');
     expect(duration).toHaveLength(1);
     expect(duration?.[0]?.value).toBe(42);
     expect(duration?.[0]?.attributes).toMatchObject({
@@ -131,7 +131,7 @@ describe('db telemetry', () => {
       status: 'ok'
     });
 
-    const count = collected.get('foldergram.db.query.count');
+    const count = collected.get('hypergram.db.query.count');
     expect(count?.[0]?.value).toBe(1);
   });
 
@@ -145,7 +145,7 @@ describe('db telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const labels = Object.keys(collected.get('foldergram.db.query.duration')?.[0]?.attributes ?? {});
+    const labels = Object.keys(collected.get('hypergram.db.query.duration')?.[0]?.attributes ?? {});
     expect(labels.sort()).toEqual(['dialect', 'operation', 'status', 'table']);
   });
 
@@ -160,7 +160,7 @@ describe('db telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const duration = collected.get('foldergram.db.query.duration');
+    const duration = collected.get('hypergram.db.query.duration');
     expect(duration?.[0]?.attributes).toMatchObject({ status: 'error' });
   });
 

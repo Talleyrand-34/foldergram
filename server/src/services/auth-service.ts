@@ -58,7 +58,7 @@ export interface AuthStatus {
   capabilities: AuthCapabilities;
 }
 
-export const AUTH_SESSION_COOKIE_NAME = 'foldergram_session';
+export const AUTH_SESSION_COOKIE_NAME = 'hypergram_session';
 export const AUTH_PASSWORD_MIN_LENGTH = 8;
 export const AUTH_PASSWORD_MAX_LENGTH = 256;
 const PASSWORD_HASH_LENGTH = 64;

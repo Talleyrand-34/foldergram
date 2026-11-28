@@ -1,6 +1,6 @@
 # Telemetry
 
-Foldergram can report how it consumes its AI resources as **OpenTelemetry
+Hypergram can report how it consumes its AI resources as **OpenTelemetry
 metrics and traces**. The numbers leave the application and land in whatever
 the operator already runs - an OpenTelemetry Collector, Prometheus, Grafana, a
 hosted backend - instead of in a chart inside the app.
@@ -16,7 +16,7 @@ call.
 
 ```
 ┌────────────────────┐   OTLP/HTTP    ┌─────────────────────┐   Prometheus     ┌────────────┐
-│    Foldergram      │  POST /v1/     │  OpenTelemetry      │   scrape :8889  │ Prometheus │
+│    Hypergram      │  POST /v1/     │  OpenTelemetry      │   scrape :8889  │ Prometheus │
 │    (server)        │  metrics      │  Collector          │ ───────────────▶│ / Grafana  │
 │                    │──────▶         │  (otelcol)          │                 └────────────┘
 │  • AI metrics      │  POST /v1/     │                     │   OTLP/gRPC
@@ -26,7 +26,7 @@ call.
 
 The application only speaks OTLP. It does not know nor care what is on the
 other side. That is the point: the Collector is the translation layer, and it
-can be replaced without touching Foldergram.
+can be replaced without touching Hypergram.
 
 Three pieces, each optional from the application's point of view:
 
@@ -51,7 +51,7 @@ an existing Collector setup works without changes.
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint for metrics and traces, for example `http://127.0.0.1:4318`. |
 | `OTEL_METRICS_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint for the metrics only. |
 | `OTEL_TRACES_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint for the traces only. |
-| `OTEL_SERVICE_NAME` | Service name in the backend. Defaults to `foldergram`. |
+| `OTEL_SERVICE_NAME` | Service name in the backend. Defaults to `hypergram`. |
 | `OTEL_RESOURCE_ATTRIBUTES` | Extra resource attributes, for example `env=production,host=box`. |
 | `OTEL_METRIC_EXPORT_INTERVAL` | How often the metrics are pushed, in milliseconds. Defaults to `15000`. |
 
@@ -59,29 +59,29 @@ Telemetry is **off** unless `TELEMETRY_ENABLED=1` or one of the OTLP endpoint
 variables is set. That is deliberate: a deployment with no Collector should
 not spam connection errors in the journal.
 
-### On the production host (CT <id>)
+### On the production host (CT &lt;id&gt;)
 
 The application is a systemd service, so the variables go in a drop-in
 instead of editing the unit:
 
 ```bash
-mkdir -p /etc/systemd/system/foldergram.service.d
-cat > /etc/systemd/system/foldergram.service.d/telemetry.conf <<'CONF'
+mkdir -p /etc/systemd/system/hypergram.service.d
+cat > /etc/systemd/system/hypergram.service.d/telemetry.conf <<'CONF'
 [Service]
 Environment=TELEMETRY_ENABLED=1
 Environment=OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
-Environment=OTEL_SERVICE_NAME=foldergram
-Environment=OTEL_RESOURCE_ATTRIBUTES=env=production,host=foldergram-app
+Environment=OTEL_SERVICE_NAME=hypergram
+Environment=OTEL_RESOURCE_ATTRIBUTES=env=production,host=hypergram-app
 Environment=OTEL_METRIC_EXPORT_INTERVAL=15000
 CONF
 systemctl daemon-reload
-systemctl restart foldergram
+systemctl restart hypergram
 ```
 
 Check that the service picked them up:
 
 ```bash
-systemctl show foldergram -p Environment --value | tr ' ' '\n' | grep -E 'TELEMETRY|OTEL'
+systemctl show hypergram -p Environment --value | tr ' ' '\n' | grep -E 'TELEMETRY|OTEL'
 ```
 
 ### The Collector
@@ -202,8 +202,8 @@ systemctl restart otelcol
 
 ## The metrics
 
-The metrics come in two groups: the **AI usage** (`foldergram.ai.*`) and the
-**runtime** (`foldergram.db.*` and `foldergram.http.*`).
+The metrics come in two groups: the **AI usage** (`hypergram.ai.*`) and the
+**runtime** (`hypergram.db.*` and `hypergram.http.*`).
 
 The AI ones are emitted by the AI analysis plugin at the same place where the
 analysis event is recorded, so the metrics and the `ai_analysis_events` table
@@ -218,54 +218,54 @@ becomes `_milliseconds`, and a counter gets a `_total` suffix.
 
 | OpenTelemetry name | Prometheus name | Type | Labels |
 | --- | --- | --- | --- |
-| `foldergram.ai.analyses` | `foldergram_ai_analyses_total` | counter | `provider`, `model`, `status` |
-| `foldergram.ai.analysis.duration` | `foldergram_ai_analysis_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `provider`, `model`, `status` |
-| `foldergram.ai.stage.duration` | `foldergram_ai_stage_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `provider`, `stage` |
-| `foldergram.ai.tokens` | `foldergram_ai_tokens_total` | counter | `provider`, `model`, `direction` |
-| `foldergram.ai.errors` | `foldergram_ai_errors_total` | counter | `provider`, `error_kind` |
-| `foldergram.ai.queue.depth` | `foldergram_ai_queue_depth` | up-down counter | - |
-| `foldergram.ai.pauses` | `foldergram_ai_pauses_total` | counter | `provider`, `cause` |
-| `foldergram.ai.plan.remaining` | `foldergram_ai_plan_remaining_percent` | up-down counter | `provider`, `window` |
-| `foldergram.ai.plan.time_left` | `foldergram_ai_plan_time_left_hours` | up-down counter | `provider`, `window` |
-| `foldergram.ai.plan.rolls_over_in` | `foldergram_ai_plan_rolls_over_in_seconds` | up-down counter | `provider`, `window` |
-| `foldergram.ai.plan.contended` | `foldergram_ai_plan_contended` | up-down counter | `provider` |
-| `foldergram.ai.plan.room_ratio` | `foldergram_ai_plan_room_ratio` | up-down counter | `provider` |
-| `foldergram.ai.plan.drain_rate` | `foldergram_ai_plan_drain_rate` | up-down counter | `provider` |
-| `foldergram.ai.analysis.concurrency` | `foldergram_ai_analysis_concurrency` | up-down counter | - |
-| `foldergram.db.query.duration` | `foldergram_db_query_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `dialect`, `operation`, `table`, `status` |
-| `foldergram.db.query.count` | `foldergram_db_query_count_total` | counter | `dialect`, `operation`, `table`, `status` |
-| `foldergram.cache.hit` | `foldergram_cache_hit_total` | counter | - |
-| `foldergram.cache.miss` | `foldergram_cache_miss_total` | counter | - |
-| `foldergram.cache.write` | `foldergram_cache_write_total` | counter | - |
-| `foldergram.cache.error` | `foldergram_cache_error_total` | counter | - |
-| `foldergram.cache.backend` | `foldergram_cache_backend` | up-down counter | `backend` |
-| `foldergram.http.request.duration` | `foldergram_http_request_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `method`, `route`, `status_class` |
-| `foldergram.http.request.count` | `foldergram_http_request_count_total` | counter | `method`, `route`, `status_class` |
+| `hypergram.ai.analyses` | `hypergram_ai_analyses_total` | counter | `provider`, `model`, `status` |
+| `hypergram.ai.analysis.duration` | `hypergram_ai_analysis_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `provider`, `model`, `status` |
+| `hypergram.ai.stage.duration` | `hypergram_ai_stage_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `provider`, `stage` |
+| `hypergram.ai.tokens` | `hypergram_ai_tokens_total` | counter | `provider`, `model`, `direction` |
+| `hypergram.ai.errors` | `hypergram_ai_errors_total` | counter | `provider`, `error_kind` |
+| `hypergram.ai.queue.depth` | `hypergram_ai_queue_depth` | up-down counter | - |
+| `hypergram.ai.pauses` | `hypergram_ai_pauses_total` | counter | `provider`, `cause` |
+| `hypergram.ai.plan.remaining` | `hypergram_ai_plan_remaining_percent` | up-down counter | `provider`, `window` |
+| `hypergram.ai.plan.time_left` | `hypergram_ai_plan_time_left_hours` | up-down counter | `provider`, `window` |
+| `hypergram.ai.plan.rolls_over_in` | `hypergram_ai_plan_rolls_over_in_seconds` | up-down counter | `provider`, `window` |
+| `hypergram.ai.plan.contended` | `hypergram_ai_plan_contended` | up-down counter | `provider` |
+| `hypergram.ai.plan.room_ratio` | `hypergram_ai_plan_room_ratio` | up-down counter | `provider` |
+| `hypergram.ai.plan.drain_rate` | `hypergram_ai_plan_drain_rate` | up-down counter | `provider` |
+| `hypergram.ai.analysis.concurrency` | `hypergram_ai_analysis_concurrency` | up-down counter | - |
+| `hypergram.db.query.duration` | `hypergram_db_query_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `dialect`, `operation`, `table`, `status` |
+| `hypergram.db.query.count` | `hypergram_db_query_count_total` | counter | `dialect`, `operation`, `table`, `status` |
+| `hypergram.cache.hit` | `hypergram_cache_hit_total` | counter | - |
+| `hypergram.cache.miss` | `hypergram_cache_miss_total` | counter | - |
+| `hypergram.cache.write` | `hypergram_cache_write_total` | counter | - |
+| `hypergram.cache.error` | `hypergram_cache_error_total` | counter | - |
+| `hypergram.cache.backend` | `hypergram_cache_backend` | up-down counter | `backend` |
+| `hypergram.http.request.duration` | `hypergram_http_request_duration_milliseconds_{bucket,sum,count}` | histogram (ms) | `method`, `route`, `status_class` |
+| `hypergram.http.request.count` | `hypergram_http_request_count_total` | counter | `method`, `route`, `status_class` |
 
 The queue depth has **no** `_total`: it is an up-down counter, so its value
 is the current depth and not a growing sum.
 
 ### What each one answers
 
-- **`foldergram_ai_analyses_total`** - how many analyses ran, with which
+- **`hypergram_ai_analyses_total`** - how many analyses ran, with which
   provider and model, and how they ended. `status` is `completed` or
   `failed`.
-- **`foldergram_ai_analysis_duration_milliseconds`** - how long an analysis
+- **`hypergram_ai_analysis_duration_milliseconds`** - how long an analysis
   takes. Use the `_bucket` series for quantiles.
-- **`foldergram_ai_stage_duration_milliseconds`** - where the time goes.
+- **`hypergram_ai_stage_duration_milliseconds`** - where the time goes.
   `stage` is one of `frames`, `audio`, `transcribe`, `llm`. Only the stages
   that actually ran are recorded.
-- **`foldergram_ai_tokens_total`** - how many tokens were spent.
+- **`hypergram_ai_tokens_total`** - how many tokens were spent.
   `direction` is `input` or `output`. **This is the number that decides the
   budget.**
-- **`foldergram_ai_errors_total`** - which failures happen and how often.
+- **`hypergram_ai_errors_total`** - which failures happen and how often.
   `error_kind` is one of `upstream_unavailable`, `rate_limited`,
   `llm_request_failed`, `llm_json_parse_failed`, `unexpected_exception`.
-- **`foldergram_ai_queue_depth`** - how much work is waiting. The count comes
+- **`hypergram_ai_queue_depth`** - how much work is waiting. The count comes
   from the database, where the real backlog lives, and it is read every five
   minutes: counting the pending videos is a scan over the whole library, so
   it is not done on every tick.
-- **`foldergram_ai_pauses_total`** - why the queue stopped. `cause` is one of
+- **`hypergram_ai_pauses_total`** - why the queue stopped. `cause` is one of
   `manual`, `upstream`, `upstream_quota`, `rate_limit`, `usage_limit`,
   `shared_plan`.
 
@@ -280,11 +280,11 @@ is the current depth and not a growing sum.
 
   The `provider` label names the provider that caused the pause. It is
   `unknown` only for a manual pause, which belongs to no provider.
-- **`foldergram_ai_plan_remaining_percent`** - how much of each window of
+- **`hypergram_ai_plan_remaining_percent`** - how much of each window of
   the plan is left, as the provider publishes it. `window` is `interval`
   (the plan's five-hour window) or `weekly` (its week). **This is the
   limit the queue obeys.**
-- **`foldergram_ai_plan_time_left_hours`** - how long each window lasts at
+- **`hypergram_ai_plan_time_left_hours`** - how long each window lasts at
   the rate it is being spent. It is what is left divided by how fast the
   plan is going, which is the answer to "when does this run out". The
   window that renews first is the limit, because what is not spent is
@@ -299,31 +299,31 @@ is the current depth and not a growing sum.
   It is published only when the measurement has enough signal: the plan
   publishes whole percentages, so a rate that rests on one point can be
   wrong by a hundred per cent.
-- **`foldergram_ai_plan_rolls_over_in_seconds`** - how long until each
+- **`hypergram_ai_plan_rolls_over_in_seconds`** - how long until each
   window rolls over and the plan is whole again.
-- **`foldergram_ai_plan_contended`** - whether somebody else is using the
+- **`hypergram_ai_plan_contended`** - whether somebody else is using the
   plan. It is `1` while the pool moves without any of ours being sent. The
   queue takes only its share while that is so.
-- **`foldergram_ai_plan_room_ratio`** - how much faster the plan could be
+- **`hypergram_ai_plan_room_ratio`** - how much faster the plan could be
   spent before a window runs out before it renews. Above one there is room
   to spare; below one the plan would be exhausted early and the queue would
   idle until the window rolls over.
-- **`foldergram_ai_plan_drain_rate`** - how fast the plan is being spent,
+- **`hypergram_ai_plan_drain_rate`** - how fast the plan is being spent,
   in percentage points an hour, **by everybody on it**. It is the number
   that tells a rate limit of ours apart from one that belongs to the other
   user: if the plan keeps draining at the same speed after the queue slows
   down, the queue is not what filled it.
-- **`foldergram_ai_analysis_concurrency`** - how many videos the queue
+- **`hypergram_ai_analysis_concurrency`** - how many videos the queue
   analyses at the same time. It follows the room the plan leaves.
-- **`foldergram_cache_hit_total`** / **`foldergram_cache_miss_total`** - how
+- **`hypergram_cache_hit_total`** / **`hypergram_cache_miss_total`** - how
   many times the cache was asked for an answer, and how many times it had
   to ask the database instead. The ratio between the two is the **hit rate**:
   the number that says how much of the repeated work the cache took away.
-- **`foldergram_cache_write_total`** - how many answers were kept.
-- **`foldergram_cache_error_total`** - how many times the cache server could
+- **`hypergram_cache_write_total`** - how many answers were kept.
+- **`hypergram_cache_error_total`** - how many times the cache server could
   not be reached. The application keeps working: the answers are kept inside
   the process until the server answers again.
-- **`foldergram_cache_backend`** - which backend answers. `backend` is
+- **`hypergram_cache_backend`** - which backend answers. `backend` is
   `valkey` or `memory`, and the series of the backend in use is `1` while the
   other is `0`. A `memory` value of `1` means the cache server cannot be
   reached.
@@ -338,10 +338,10 @@ and over. The two together say whether the work is being repeated:
 
 ```
 # the questions that reached the database because the cache did not have them
-sum(rate(foldergram_cache_miss_total[5m]))
+sum(rate(hypergram_cache_miss_total[5m]))
 
 # and the time the database spent on the images table
-sum by (table) (rate(foldergram_db_query_duration_milliseconds_sum[5m]))
+sum by (table) (rate(hypergram_db_query_duration_milliseconds_sum[5m]))
 ```
 
 A miss that grows while the database time grows with it means the answers
@@ -355,7 +355,7 @@ On top of the labels above, every series carries the resource attributes and
 the scope metadata. On the production host:
 
 ```
-foldergram_ai_analyses_total{env="production",host="foldergram-app",job="foldergram",model="MiniMax-M3.1-Flash",otel_scope_name="foldergram",otel_scope_schema_url="",otel_scope_version="",provider="minimax",service_name="foldergram",service_version="0.0.0",status="failed"} 1
+hypergram_ai_analyses_total{env="production",host="hypergram-app",job="hypergram",model="MiniMax-M3.1-Flash",otel_scope_name="hypergram",otel_scope_schema_url="",otel_scope_version="",provider="minimax",service_name="hypergram",service_version="0.0.0",status="failed"} 1
 ```
 
 - `env` and `host` come from `OTEL_RESOURCE_ATTRIBUTES`.
@@ -377,17 +377,17 @@ statement would be one series per query in the code.
 
 ### The runtime metrics
 
-- **`foldergram_db_query_duration_milliseconds`** - how long the database
+- **`hypergram_db_query_duration_milliseconds`** - how long the database
   takes. `operation` is the verb of the statement (`SELECT`, `INSERT`,
   `UPDATE`, `DELETE`, `WITH`, ...) and `table` is the first table it touches.
   `dialect` is `postgres` or `sqlite` and `status` is `ok` or `error`.
-- **`foldergram_db_query_count_total`** - how many queries run, and how many
+- **`hypergram_db_query_count_total`** - how many queries run, and how many
   of them fail. A query that throws is measured too: it is not a query that
   does not exist.
-- **`foldergram_http_request_duration_milliseconds`** - how long the API
+- **`hypergram_http_request_duration_milliseconds`** - how long the API
   takes, per route. `route` is the route **template**
   (`/api/folders/:slug`), never the path that was requested.
-- **`foldergram_http_request_count_total`** - how many requests are served,
+- **`hypergram_http_request_count_total`** - how many requests are served,
   and how many of them fail (`status_class` is `2xx`, `3xx`, `4xx`, `5xx`).
 
 ## The traces
@@ -513,49 +513,49 @@ The examples below assume Prometheus is scraping the Collector on
 **Token spend per provider and model** - the budget number:
 
 ```text
-sum by (provider, model) (rate(foldergram_ai_tokens_total[5m]))
+sum by (provider, model) (rate(hypergram_ai_tokens_total[5m]))
 ```
 
 **Input vs output tokens:**
 
 ```text
-sum by (direction) (rate(foldergram_ai_tokens_total[5m]))
+sum by (direction) (rate(hypergram_ai_tokens_total[5m]))
 ```
 
 **Analyses per hour, split by outcome:**
 
 ```text
-sum by (status) (rate(foldergram_ai_analyses_total[1h]))
+sum by (status) (rate(hypergram_ai_analyses_total[1h]))
 ```
 
 **p95 latency of an analysis:**
 
 ```text
-histogram_quantile(0.95, sum by (le) (rate(foldergram_ai_analysis_duration_milliseconds_bucket[5m])))
+histogram_quantile(0.95, sum by (le) (rate(hypergram_ai_analysis_duration_milliseconds_bucket[5m])))
 ```
 
 **Where the time goes, per stage:**
 
 ```text
-histogram_quantile(0.95, sum by (le, stage) (rate(foldergram_ai_stage_duration_milliseconds_bucket[5m])))
+histogram_quantile(0.95, sum by (le, stage) (rate(hypergram_ai_stage_duration_milliseconds_bucket[5m])))
 ```
 
 **Error rate, by reason:**
 
 ```text
-sum by (error_kind) (rate(foldergram_ai_errors_total[5m]))
+sum by (error_kind) (rate(hypergram_ai_errors_total[5m]))
 ```
 
 **Share of analyses that failed:**
 
 ```text
-sum(rate(foldergram_ai_errors_total[15m])) / sum(rate(foldergram_ai_analyses_total[15m]))
+sum(rate(hypergram_ai_errors_total[15m])) / sum(rate(hypergram_ai_analyses_total[15m]))
 ```
 
 **How much work is waiting:**
 
 ```text
-foldergram_ai_queue_depth
+hypergram_ai_queue_depth
 ```
 
 It is an up-down counter, so the value is the current depth and not a
@@ -564,39 +564,39 @@ growing total. It is refreshed every five minutes.
 **Why the queue stopped:**
 
 ```text
-sum by (cause) (increase(foldergram_ai_pauses_total[24h]))
+sum by (cause) (increase(hypergram_ai_pauses_total[24h]))
 ```
 
 **How long does the database take? (p95, per operation):**
 
 ```text
-histogram_quantile(0.95, sum by (le, operation) (rate(foldergram_db_query_duration_milliseconds_bucket[5m])))
+histogram_quantile(0.95, sum by (le, operation) (rate(hypergram_db_query_duration_milliseconds_bucket[5m])))
 ```
 
 **Which table is the slow one? (average per query):**
 
 ```text
-sum by (table) (rate(foldergram_db_query_duration_milliseconds_sum[10m]))
+sum by (table) (rate(hypergram_db_query_duration_milliseconds_sum[10m]))
 /
-sum by (table) (rate(foldergram_db_query_duration_milliseconds_count[10m]))
+sum by (table) (rate(hypergram_db_query_duration_milliseconds_count[10m]))
 ```
 
 **The queries that fail:**
 
 ```text
-sum by (operation, table) (rate(foldergram_db_query_count_total{status="error"}[10m]))
+sum by (operation, table) (rate(hypergram_db_query_count_total{status="error"}[10m]))
 ```
 
 **How long does the API take? (p95, per route):**
 
 ```text
-histogram_quantile(0.95, sum by (le, route) (rate(foldergram_http_request_duration_milliseconds_bucket[5m])))
+histogram_quantile(0.95, sum by (le, route) (rate(hypergram_http_request_duration_milliseconds_bucket[5m])))
 ```
 
 **How many requests fail?**
 
 ```text
-sum by (route, status_class) (rate(foldergram_http_request_count_total{status_class=~"4xx|5xx"}[10m]))
+sum by (route, status_class) (rate(hypergram_http_request_count_total{status_class=~"4xx|5xx"}[10m]))
 ```
 
 **Alert: the provider is out of credit.** The upstream answers `402` and the
@@ -604,7 +604,7 @@ queue pauses on its own. The metric makes it visible without reading the
 journal:
 
 ```text
-increase(foldergram_ai_pauses_total{cause="upstream_quota"}[1h]) > 0
+increase(hypergram_ai_pauses_total{cause="upstream_quota"}[1h]) > 0
 ```
 
 ## Connecting Prometheus
@@ -615,7 +615,7 @@ directly.
 ```yaml
 # /etc/prometheus/prometheus.yml
 scrape_configs:
-  - job_name: 'foldergram'
+  - job_name: 'hypergram'
     scrape_interval: 15s
     static_configs:
       - targets: ['192.0.2.37:8889']
@@ -627,7 +627,7 @@ are the ones in the table above.
 After reloading Prometheus, check that the series arrived:
 
 ```text
-count({job="foldergram"})
+count({job="hypergram"})
 ```
 
 ## Connecting Grafana
@@ -637,13 +637,13 @@ count({job="foldergram"})
    Prometheus are on the same host, use `http://127.0.0.1:9090`.
 2. **Dashboard**: create a dashboard for the AI usage. The panels that make
    sense are the ones above:
-   - *Token spend*: `sum by (provider, model) (rate(foldergram_ai_tokens_total[5m]))`
-   - *Analyses*: `sum by (status) (rate(foldergram_ai_analyses_total[5m]))`
+   - *Token spend*: `sum by (provider, model) (rate(hypergram_ai_tokens_total[5m]))`
+   - *Analyses*: `sum by (status) (rate(hypergram_ai_analyses_total[5m]))`
    - *p95 latency*: the `histogram_quantile` above
    - *Time per stage*: the `histogram_quantile` by stage
-   - *Errors*: `sum by (error_kind) (rate(foldergram_ai_errors_total[5m]))`
-   - *Queue depth*: `foldergram_ai_queue_depth`
-   - *Pauses*: `sum by (cause) (increase(foldergram_ai_pauses_total[24h]))`
+   - *Errors*: `sum by (error_kind) (rate(hypergram_ai_errors_total[5m]))`
+   - *Queue depth*: `hypergram_ai_queue_depth`
+   - *Pauses*: `sum by (cause) (increase(hypergram_ai_pauses_total[24h]))`
    - *Database latency*: the `histogram_quantile` by operation, and the
      average per table
    - *API latency*: the `histogram_quantile` by route
@@ -654,7 +654,7 @@ count({job="foldergram"})
 
 There are two.
 
-**The AI dashboard**, in [`deploy/grafana/foldergram-ai.json`](../../deploy/grafana/foldergram-ai.json).
+**The AI dashboard**, in [`deploy/grafana/hypergram-ai.json`](../../deploy/grafana/hypergram-ai.json).
 It has a row for the plan - what is left of each window, how long it lasts
 at the current rate, and whether somebody else is in the pool - and the
 rows for the queue, the analyses, the cost, the stages and the errors.
@@ -666,10 +666,10 @@ row for the bottleneck, and the flame graphs.
 To deploy them, copy them into the folder Grafana provisions from:
 
 ```bash
-scp deploy/grafana/foldergram-ai.json \
-  obs-host:/var/lib/grafana/dashboards/foldergram/ai.json
+scp deploy/grafana/hypergram-ai.json \
+  obs-host:/var/lib/grafana/dashboards/hypergram/ai.json
 scp deploy/grafana/profiling.json \
-  obs-host:/var/lib/grafana/dashboards/foldergram/profiling.json
+  obs-host:/var/lib/grafana/dashboards/hypergram/profiling.json
 ```
 
 Grafana picks them up in half a minute. The data source they use is the one
@@ -685,7 +685,7 @@ to the scripts and to the dashboards:
 ```bash
 export DS_PROMETHEUS_UID=<uid of the Prometheus data source>
 
-python3 deploy/grafana/set_datasource.py deploy/grafana/foldergram-ai.json
+python3 deploy/grafana/set_datasource.py deploy/grafana/hypergram-ai.json
 python3 deploy/grafana/set_datasource.py deploy/grafana/profiling.json
 ```
 
@@ -746,7 +746,7 @@ Pyroscope server, and Grafana reads them as a flame graph.
 
 ```
 ┌────────────────────┐    pprof      ┌─────────────┐
-│    Foldergram      │ ────────────▶ │  Pyroscope  │ ──▶ Grafana (flame graph)
+│    Hypergram      │ ────────────▶ │  Pyroscope  │ ──▶ Grafana (flame graph)
 │  (Node.js process) │               │  (obs-host)    │
 └────────────────────┘               └─────────────┘
 ```
@@ -762,20 +762,20 @@ profiles go. When it is off the profiler is not even loaded, so there is no
 cost at all.
 
 ```bash
-# /etc/systemd/system/foldergram.service.d/profiling.conf
+# /etc/systemd/system/hypergram.service.d/profiling.conf
 [Service]
 Environment=PYROSCOPE_SERVER_ADDRESS=http://198.51.100.254:4040
-Environment=PYROSCOPE_APPLICATION_NAME=foldergram
+Environment=PYROSCOPE_APPLICATION_NAME=hypergram
 ```
 
 ```bash
 systemctl daemon-reload
-systemctl restart foldergram
-journalctl -u foldergram -n 20 --no-pager | grep -i profiling
+systemctl restart hypergram
+journalctl -u hypergram -n 20 --no-pager | grep -i profiling
 ```
 
 ```
-[server] Profiling enabled | server=http://198.51.100.254:4040 | app=foldergram | heap=off
+[server] Profiling enabled | server=http://198.51.100.254:4040 | app=hypergram | heap=off
 ```
 
 The profiles carry the same resource attributes as the metrics (`env`,
@@ -807,17 +807,17 @@ pg/lib/connection.js:(anonymous:L#47:C#42):47     <- waiting for the answer
 ```
 
 In Grafana, the Pyroscope app reads the data source called `Pyroscope` and
-draws the flame graph of the application `foldergram`. The profile type to
+draws the flame graph of the application `hypergram`. The profile type to
 choose is `wall` for the time and `cpu` for the computation.
 
 ### Checking that it works
 
 ```bash
 # The application is pushing
-journalctl -u foldergram --since '-10 min' --no-pager | grep -i profiling
+journalctl -u hypergram --since '-10 min' --no-pager | grep -i profiling
 
 # The profiles arrived (the client only logs a failure when it cannot push)
-# In Grafana: Explore -> Pyroscope -> application "foldergram"
+# In Grafana: Explore -> Pyroscope -> application "hypergram"
 ```
 
 ## The traces in Tempo
@@ -924,13 +924,13 @@ End to end, from the application to the backend:
 
 ```bash
 # 1. the service has the variables
-systemctl show foldergram -p Environment --value | tr ' ' '\n' | grep -E 'TELEMETRY|OTEL|PYROSCOPE'
+systemctl show hypergram -p Environment --value | tr ' ' '\n' | grep -E 'TELEMETRY|OTEL|PYROSCOPE'
 
 # 2. the Collector is alive
 curl -s http://127.0.0.1:13133/
 
 # 3. the data reaches the Collector
-curl -s http://127.0.0.1:8889/metrics | grep -E '^foldergram_(ai|db|http)'
+curl -s http://127.0.0.1:8889/metrics | grep -E '^hypergram_(ai|db|http)'
 
 # 4. the traces reach the Collector
 journalctl -u otelcol --since '-5 minutes' --no-pager | grep -i 'Traces'
@@ -940,7 +940,7 @@ On the application's side, the journal must stay quiet. The exporter logs a
 failure if it cannot push:
 
 ```bash
-journalctl -u foldergram --since '-1 hour' --no-pager | grep -i 'telemetry'
+journalctl -u hypergram --since '-1 hour' --no-pager | grep -i 'telemetry'
 ```
 
 **No profile in Pyroscope.** Check that the service has
@@ -959,7 +959,7 @@ query in seconds looks at January 1970 and quietly returns nothing.
 
 **No series in `/metrics`.** The application is not pushing, or it is
 pushing somewhere else. Check that the service has the variables
-(`systemctl show foldergram -p Environment`), that the endpoint matches the
+(`systemctl show hypergram -p Environment`), that the endpoint matches the
 Collector's OTLP receiver, and that the Collector's OTLP receiver is
 actually listening (`ss -ltn | grep 4318`).
 
@@ -967,7 +967,7 @@ actually listening (`ss -ltn | grep 4318`).
 Wait a few seconds and scrape again.
 
 **The service does not start after changing the unit.** Run
-`systemd-analyze verify /etc/systemd/system/foldergram.service` and read
+`systemd-analyze verify /etc/systemd/system/hypergram.service` and read
 the warning. This systemd build rejects `Restart=unless-stopped`: the
 directive is ignored, the service ends up with `Restart=no`, and it stays
 down after a crash. Use `Restart=always`.
@@ -980,7 +980,7 @@ nothing is listening on the other side.
 
 **The queue is paused and nothing is being analysed.** The pauses metric says
 why. `cause="upstream_quota"` with a growing
-`foldergram_ai_errors_total{error_kind="upstream_unavailable"}` means the
+`hypergram_ai_errors_total{error_kind="upstream_unavailable"}` means the
 provider is refusing the requests - on the production host that was the
 upstream answering `402 The Token Plan usage limit has been reached`, which
 is a credit problem, not a bug in the application. `cause="manual"` means an

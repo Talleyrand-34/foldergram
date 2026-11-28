@@ -1,11 +1,11 @@
 ---
 title: FAQ
-description: Short answers to common questions about Foldergram's actual scope and behavior.
+description: Short answers to common questions about Hypergram's actual scope and behavior.
 ---
 
 # FAQ
 
-## Is Foldergram a cloud product?
+## Is Hypergram a cloud product?
 
 No. The current repository is designed for local-only, self-hosted use.
 
@@ -15,12 +15,12 @@ No. Originals stay in the configured gallery root.
 
 ## Does it scan files directly during API requests?
 
-No. Request handlers read from SQLite and derivative directories. Scanning is a
+No. Request handlers read from the database and derivative directories. Scanning is a
 separate service.
 
 ## Are files in the gallery root indexed?
 
-No. Foldergram ignores files placed directly in `GALLERY_ROOT`.
+No. Hypergram ignores files placed directly in `GALLERY_ROOT`.
 
 ## Do nested folders merge into their parent album?
 
@@ -29,7 +29,7 @@ media.
 
 ## How does the app select a folder's avatar or cover image?
 
-By default, Foldergram automatically selects a `cover.jpg` (or `.jpeg`, `.png`, `.webp`, `.avif`, `.gif`) file within the folder if one exists.
+By default, Hypergram automatically selects a `cover.jpg` (or `.jpeg`, `.png`, `.webp`, `.avif`, `.gif`) file within the folder if one exists.
 If no explicit cover file is found, it falls back to the most recent (newest) supported media file in that folder.
 Admins can also use the "Set as Cover" action from the detail view of any image to set it as the cover without renaming files.
 Any explicit `cover.*` files are hidden from the normal folder grid so they don't appear as duplicate posts. Images manually set as the cover via the UI remain visible in the folder grid.
@@ -52,7 +52,7 @@ app folders`, then rescan from `Settings -> Scan & Library`.
 
 Yes.
 
-Foldergram supports two sources of exclusion rules:
+Hypergram supports two sources of exclusion rules:
 
 - `GALLERY_EXCLUDED_FOLDERS` in `.env` or Docker Compose
 - custom rules in `Settings -> General Settings`
@@ -67,25 +67,25 @@ Changing env-backed rules requires a restart. Changing custom rules in
 
 ## Are likes shared with other users?
 
-Admin and viewer sessions share SQLite likes for the current library.
+Admin and viewer sessions share database likes for the current library.
 
-Anonymous public sessions do not write to SQLite likes. They use browser-local
+Anonymous public sessions do not write to database likes. They use browser-local
 favorites only.
 
 ## Are saved posts and collections shared with other users?
 
-Admin and viewer sessions use shared SQLite collections for the current
+Admin and viewer sessions use shared database collections for the current
 library.
 
 Anonymous public sessions use browser-local saved posts and collections stored
 in `localStorage`.
 
-## Can Foldergram group photos by location?
+## Can Hypergram group photos by location?
 
 Yes, when photos already contain GPS EXIF metadata.
 
 Prepare the offline place dataset from `Settings -> Places`, then rebuild place
-assignments. Foldergram will expose a Places directory plus place detail pages
+assignments. Hypergram will expose a Places directory plus place detail pages
 for matched photos.
 
 ## Can I move `GALLERY_ROOT` without rebuilding everything?
@@ -93,13 +93,13 @@ for matched photos.
 Sometimes.
 
 If the new root still contains the same indexed library at the same relative
-paths with matching size, mtime, and extension, Foldergram validates the move
+paths with matching size, mtime, and extension, Hypergram validates the move
 at startup, refreshes stored source paths, and keeps the existing index.
 
-If that validation fails, Foldergram requires `Rebuild Library Index` before
+If that validation fails, Hypergram requires `Rebuild Library Index` before
 scans continue.
 
-## Does Foldergram have authentication?
+## Does Hypergram have authentication?
 
 It has optional role-based password protection for the app instance.
 
@@ -116,7 +116,7 @@ It still does **not** have per-user accounts or per-user data isolation.
 That naming is historical. The current app indexes both images and videos, and
 several payload fields still use `image` terminology while carrying mixed media.
 
-## Can Foldergram play videos directly from the original file?
+## Can Hypergram play videos directly from the original file?
 
 Yes, sometimes. Compatible MP4 originals can be exposed as an optional `HD`
 source in the detail player while the generated preview remains the default
@@ -126,7 +126,7 @@ playback source.
 
 That is expected when `DERIVATIVE_MODE=lazy`.
 
-Foldergram still indexes metadata during scans, but it waits to generate
+Hypergram still indexes metadata during scans, but it waits to generate
 missing thumbnails and previews until `/thumbnails/...` or `/previews/...` is
 requested. Once generated, those files are cached on disk for later requests.
 
@@ -141,7 +141,7 @@ reset.
 
 No. It is a separate trust check for browser-triggered mutations.
 
-Foldergram's optional admin/viewer/public access control is the auth layer; the
+Hypergram's optional admin/viewer/public access control is the auth layer; the
 local-origin mutation check is an additional safeguard around mutating routes.
 
 ## Does the app support remote multi-user access?

@@ -1,8 +1,8 @@
 """
 Laya canonicalization HTTP service.
 
-Runs on minisforum (or anywhere reachable from the foldergram server).
-Listens on port 4001. The foldergram plugin talks to it after every
+Runs on minisforum (or anywhere reachable from the hypergram server).
+Listens on port 4001. The hypergram plugin talks to it after every
 MiniMax-M3 analysis pass to:
   - Canonicalize each M3-proposed domain against the existing graph
   - Confirm or detect the language

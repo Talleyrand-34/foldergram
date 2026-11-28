@@ -1,24 +1,24 @@
 ---
 title: How It Works
-description: The indexing model, storage layout, scan lifecycle, and feed logic behind Foldergram.
+description: The indexing model, storage layout, scan lifecycle, and feed logic behind Hypergram.
 ---
 
 # How It Works
 
 ## Architecture at a glance
 
-Foldergram has two deliberate layers:
+Hypergram has two deliberate layers:
 
 1. A scanner/indexer that walks the gallery tree, updates the database, and generates derivatives.
 2. A runtime API and SPA that read indexed data from the database and serve static derivative assets.
 
 That separation is the core performance decision in the project.
 
-The database backend is selected by `DB_DRIVER` and can be either SQLite (default) or PostgreSQL. Both use the same repository interface and migration set.
+The database backend is selected by `DB_DRIVER` and is PostgreSQL by default; SQLite is the embedded fallback kept for development and tests. Both use the same repository interface and migration set.
 
 ## Source discovery model
 
-Foldergram recursively walks `GALLERY_ROOT` and applies these rules:
+Hypergram recursively walks `GALLERY_ROOT` and applies these rules:
 
 - Hidden paths are skipped.
 - Managed storage paths under the gallery root are skipped.
@@ -30,7 +30,7 @@ Foldergram recursively walks `GALLERY_ROOT` and applies these rules:
 
 ## Reserved stories folders
 
-By default, Foldergram treats `AppFolder/stories` as a reserved subtree for
+By default, Hypergram treats `AppFolder/stories` as a reserved subtree for
 that app folder.
 
 The scan model is:
@@ -39,7 +39,7 @@ The scan model is:
 - each direct child directory under `AppFolder/stories` becomes one `story_capsule`
 - nested media below that direct child directory is collected recursively into the same capsule
 - reserved story folders do not become normal app folders while this mode is enabled
-- if the reserved root has no direct media but highlight capsules exist, Foldergram synthesizes an avatar-story entry from recent highlight media
+- if the reserved root has no direct media but highlight capsules exist, Hypergram synthesizes an avatar-story entry from recent highlight media
 
 This behavior is controlled by the Settings toggle `Treat stories folders as
 normal app folders`. When that legacy mode is enabled, `stories/` folders are
@@ -47,7 +47,7 @@ discovered like ordinary app folders again.
 
 ## Excluded folders
 
-Foldergram merges exclusion rules from:
+Hypergram merges exclusion rules from:
 
 - `GALLERY_EXCLUDED_FOLDERS`
 - custom rules saved from `Settings -> General Settings`
@@ -124,7 +124,7 @@ Global totals (`stat.media_count`, `stat.video_count`, `stat.folder_count`) are 
 
 ## Stable ordering
 
-Foldergram preserves stable sort order across rescans.
+Hypergram preserves stable sort order across rescans.
 
 If a file already exists in the database, the scanner keeps its prior
 `sort_timestamp`. If not, it falls back to:
@@ -136,7 +136,7 @@ That prevents older posts from jumping around every time the library is rescanne
 
 ## Soft delete and reactivation
 
-Foldergram does not hard-delete missing indexed files during scans.
+Hypergram does not hard-delete missing indexed files during scans.
 
 Instead it:
 
@@ -151,7 +151,7 @@ delete flow.
 
 ## Trash versus permanent delete
 
-Foldergram also supports a separate user trash state for admin delete flows.
+Hypergram also supports a separate user trash state for admin delete flows.
 
 - moving a post to Trash keeps the original file on disk
 - trashed posts are hidden from feed, folder, detail, likes, and collections surfaces
@@ -162,16 +162,16 @@ This is separate from scan-time `is_deleted`, which tracks missing files on disk
 
 ## Folder shortcuts during scans
 
-To avoid unnecessary work, Foldergram records per-folder scan signatures in
+To avoid unnecessary work, Hypergram records per-folder scan signatures in
 `folder_scan_state`. If a folder signature still matches and metadata coverage is
 complete, the scanner can skip reprocessing every file in that folder.
 
-That shortcut is bypassed when Foldergram needs to repair unchanged derivatives
+That shortcut is bypassed when Hypergram needs to repair unchanged derivatives
 or when gallery-root assumptions no longer match.
 
 ## Full scan lifecycle
 
-During a full scan, Foldergram:
+During a full scan, Hypergram:
 
 1. Walks the gallery tree to discover source folders.
 2. Stats supported files in those folders.
@@ -187,7 +187,7 @@ During a full scan, Foldergram:
 
 ## Scan progress phases
 
-Foldergram reports long-running scans in three phases:
+Hypergram reports long-running scans in three phases:
 
 - `migration` checks previously indexed rows, backfills missing `asset_key` values, and moves, repairs, or regenerates legacy derivatives before fresh indexing begins
 - `discovery` walks the gallery tree, resolves folders, refreshes metadata, and reconciles safe file moves
@@ -240,7 +240,7 @@ provide an inline mode switch of its own.
 
 ### Moments
 
-Foldergram prefers date-based moments when the library has enough EXIF-backed
+Hypergram prefers date-based moments when the library has enough EXIF-backed
 timestamps:
 
 - at least `24` indexed posts
@@ -259,7 +259,7 @@ rebuilding the windows in the browser.
 
 ### Highlights
 
-When date coverage is too sparse, Foldergram falls back to curated sets:
+When date coverage is too sparse, Hypergram falls back to curated sets:
 
 - Recent Batches
 - Forgotten Favorites
@@ -288,7 +288,7 @@ Folder stories use separate SQLite-backed queries from `GET /api/feed/moments`.
 
 ## Saved posts and collections
 
-Foldergram keeps likes separate from saved-post collections.
+Hypergram keeps likes separate from saved-post collections.
 
 - `admin` and `viewer` sessions store shared likes and collections in SQLite
 - anonymous public sessions use browser-local favorites and collections instead
@@ -297,11 +297,11 @@ Foldergram keeps likes separate from saved-post collections.
 
 ## Gallery root relocation
 
-Foldergram tracks the last successful gallery root. If that path changes and
+Hypergram tracks the last successful gallery root. If that path changes and
 there is already indexed content, startup first validates whether the new root
 still represents the same indexed library.
 
-If validation succeeds, Foldergram refreshes stored absolute source paths and
+If validation succeeds, Hypergram refreshes stored absolute source paths and
 continues using the current index, likes, thumbnails, previews, and sort
 ordering. If validation fails, the scanner marks the library as requiring a
 rebuild to prevent silent cross-library drift.

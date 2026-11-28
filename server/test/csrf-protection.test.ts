@@ -156,9 +156,9 @@ describe.sequential('production mutation origin checks', () => {
     const middleware = await import('../src/middleware/csrf-protection.js');
     const request = createRequest('DELETE', {
       [middleware.CSRF_INTENT_HEADER]: middleware.CSRF_INTENT_VALUE,
-      'x-forwarded-host': 'foldergram.intentdeep.com',
+      'x-forwarded-host': 'hypergram.example.com',
       'x-forwarded-proto': 'https',
-      origin: 'https://foldergram.intentdeep.com'
+      origin: 'https://hypergram.example.com'
     });
     const response = createResponse();
     const next = vi.fn();
@@ -174,13 +174,13 @@ describe.sequential('production mutation origin checks', () => {
     vi.resetModules();
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('SERVER_PORT', '4141');
-    vi.stubEnv('CSRF_TRUSTED_ORIGINS', 'https://foldergram.intentdeep.com');
+    vi.stubEnv('CSRF_TRUSTED_ORIGINS', 'https://hypergram.example.com');
 
     const middleware = await import('../src/middleware/csrf-protection.js');
     const request = createRequest('DELETE', {
       [middleware.CSRF_INTENT_HEADER]: middleware.CSRF_INTENT_VALUE,
       host: '127.0.0.1:4141',
-      origin: 'https://foldergram.intentdeep.com'
+      origin: 'https://hypergram.example.com'
     });
     const response = createResponse();
     const next = vi.fn();

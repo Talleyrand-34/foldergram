@@ -14,7 +14,7 @@ const execFileAsync = promisify(execFile);
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg';
 
 /**
- * The runner that uses the ffmpeg installed next to Foldergram.
+ * The runner that uses the ffmpeg installed next to Hypergram.
  *
  * It has no GPU of its own, so only the software plans are eligible. When
  * the request carries no software plan the run fails with a clear message

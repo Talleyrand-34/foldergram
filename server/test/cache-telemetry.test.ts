@@ -69,9 +69,9 @@ describe('cache telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    expect(collected.get('foldergram.cache.hit')?.[0]?.value).toBe(2);
-    expect(collected.get('foldergram.cache.miss')?.[0]?.value).toBe(1);
-    expect(collected.get('foldergram.cache.write')?.[0]?.value).toBe(1);
+    expect(collected.get('hypergram.cache.hit')?.[0]?.value).toBe(2);
+    expect(collected.get('hypergram.cache.miss')?.[0]?.value).toBe(1);
+    expect(collected.get('hypergram.cache.write')?.[0]?.value).toBe(1);
   });
 
   it('counts the times the cache server could not be reached', async () => {
@@ -80,7 +80,7 @@ describe('cache telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    expect(collected.get('foldergram.cache.error')?.[0]?.value).toBe(1);
+    expect(collected.get('hypergram.cache.error')?.[0]?.value).toBe(1);
   });
 
   it('publishes which backend is in use', async () => {
@@ -89,7 +89,7 @@ describe('cache telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const points = collected.get('foldergram.cache.backend');
+    const points = collected.get('hypergram.cache.backend');
     expect(points).toHaveLength(1);
     expect(points?.[0]?.value).toBe(1);
     expect(points?.[0]?.attributes).toMatchObject({ backend: 'valkey' });
@@ -102,7 +102,7 @@ describe('cache telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const points = collected.get('foldergram.cache.backend') ?? [];
+    const points = collected.get('hypergram.cache.backend') ?? [];
     const valkey = points.find((point) => point.attributes.backend === 'valkey');
     const memory = points.find((point) => point.attributes.backend === 'memory');
 
@@ -118,7 +118,7 @@ describe('cache telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const labels = Object.keys(collected.get('foldergram.cache.hit')?.[0]?.attributes ?? {});
+    const labels = Object.keys(collected.get('hypergram.cache.hit')?.[0]?.attributes ?? {});
     expect(labels).toEqual([]);
   });
 });

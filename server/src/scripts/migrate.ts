@@ -33,7 +33,7 @@ if (isDirectExecution()) {
     await main();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    log.error('Database migration failed. Foldergram will not start until the issue is resolved.', message);
+    log.error('Database migration failed. Hypergram will not start until the issue is resolved.', message);
     process.exit(1);
   }
 }

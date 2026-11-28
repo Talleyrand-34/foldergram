@@ -25,9 +25,9 @@ First call downloads the model (~30s). After that, ~33 ms per request.
 - `GET /health` — `{ status, model }`
 - `POST /canonicalize` — see `server.py` for the request/response shape
 
-## Wire into foldergram
+## Wire into hypergram
 
-In `/opt/foldergram/server/.env`:
+In `/opt/hypergram/server/.env`:
 
 ```
 LAYA_CLASSIFIER_URL=http://198.51.100.31:4001

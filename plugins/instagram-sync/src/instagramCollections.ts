@@ -15,7 +15,7 @@
  *    fetching a single byte. The archive is not consulted at all.
  *
  * The printed paths are `<author>/<media_id>.<ext>`, which is exactly
- * Foldergram's `images.relative_path` — so a collection's media maps onto
+ * Hypergram's `images.relative_path` — so a collection's media maps onto
  * library rows without any translation.
  */
 
@@ -210,7 +210,7 @@ export interface CollectionListing {
  */
 export interface ListOptions {
   /**
-   * The paths the Foldergram collection already holds.
+   * The paths the Hypergram collection already holds.
    *
    * The enumeration stops when it has seen this many of them **in a row**:
    * the collection is caught up, and the rest of it would be media it has

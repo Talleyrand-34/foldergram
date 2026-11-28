@@ -1,6 +1,29 @@
 # Contributing
 
-Foldergram accepts contributions, but it is an opinionated project with clear product and architecture boundaries. Not every technically correct change fits the direction of the project.
+> **Hypergram is a fork of [Foldergram](https://github.com/foldergram/foldergram) by
+> Sajjad Ali**, and is distributed under the same AGPL-3.0 license.
+>
+> Issues that are not specific to Hypergram — that is, bugs or proposals about the
+> gallery, the scanner, the frontend or the access model that upstream would also
+> care about — belong upstream at <https://github.com/foldergram/foldergram>. Keep
+> them there so the two projects do not drift apart.
+
+Hypergram accepts contributions, but it is an opinionated project with clear product and architecture boundaries. Not every technically correct change fits the direction of the project.
+
+## Where Hypergram differs
+
+Changes in these areas are Hypergram-specific and are discussed in this repository:
+
+- the PostgreSQL-first database story (migrations, dialect behaviour, connection
+  handling)
+- the AI analysis plugin and its providers, pipeline and queue pacing
+- the Instagram sync plugin and its polling schedule
+- the Hypergram identity: name, container image, deployment paths, telemetry
+  namespaces
+
+Changes to the shared core — the folder model, the scanner, the derivatives, the
+frontend and the access model — follow upstream's direction, so a change that would be
+rejected upstream is likely to be rejected here too.
 
 ## What You Can Usually Submit Directly
 
@@ -29,10 +52,11 @@ If you are unsure whether a change is "small" or "major", open an issue first.
 
 ## Project Rules
 
-- Keep Foldergram local-first and self-hosted.
+- Keep Hypergram local-first and self-hosted.
 - Keep runtime reads database-driven. Do not move request handling back to live filesystem scanning.
 - Preserve stable sort behavior, soft deletes, and file reactivation semantics unless a design discussion approves a change.
 - Keep filesystem access sanitized. Do not add arbitrary file serving.
+- PostgreSQL is the production database. SQLite stays supported for development and tests; do not add behavior that only works on one dialect without saying so.
 - Prefer the existing stack and patterns unless a maintainer has agreed to a change first.
 - Use `pnpm` for workspace commands.
 
@@ -41,8 +65,11 @@ If you are unsure whether a change is "small" or "major", open an issue first.
 1. Fork and clone the repository.
 2. Copy `.env.example` to `.env`.
 3. Install dependencies with `pnpm install`.
-4. Start the workspace with `pnpm dev`.
-5. Run tests with `pnpm test`.
+4. Bring up PostgreSQL — `docker compose up -d postgres` — or point `DATABASE_URL` at
+   a server you already run. For a throwaway local look, set `DB_DRIVER=sqlite`
+   instead.
+5. Start the workspace with `pnpm dev`.
+6. Run tests with `pnpm test`.
 
 Optional checks:
 

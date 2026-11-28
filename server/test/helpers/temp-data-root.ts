@@ -30,7 +30,7 @@ export interface TempDataRootOptions {
 }
 
 export async function createTempDataRoot(options: TempDataRootOptions = {}): Promise<TempDataRoot> {
-  const prefix = options.prefix ?? 'foldergram-test-';
+  const prefix = options.prefix ?? 'hypergram-test-';
   const root = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
 
   const dataRoot = path.join(root, 'data');

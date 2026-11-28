@@ -186,9 +186,9 @@ export interface InstagramCollectionList {
 export interface InstagramCollectionMirrorResult {
   name: string;
   instagramId: string;
-  /** The Foldergram collection the media was put into. */
+  /** The Hypergram collection the media was put into. */
   collectionSlug: string | null;
-  /** True when the Foldergram collection was created by the mirror. */
+  /** True when the Hypergram collection was created by the mirror. */
   collectionCreated: boolean;
   /** Media the collection holds according to Instagram. */
   mediaCount: number;
@@ -358,7 +358,7 @@ export async function fetchInstagramCollections(): Promise<InstagramCollectionLi
 }
 
 /**
- * Mirror Instagram saved collections into Foldergram collections of the same
+ * Mirror Instagram saved collections into Hypergram collections of the same
  * name. Pass `name` to mirror a single collection; omit it to mirror all of them.
  */
 export async function syncInstagramCollections(

@@ -16,7 +16,7 @@
  *   OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318
  *   OTEL_METRICS_EXPORTER_OTLP_ENDPOINT=http://collector:4318/v1/metrics
  *   OTEL_TRACES_EXPORTER_OTLP_ENDPOINT=http://collector:4318/v1/traces
- *   OTEL_SERVICE_NAME=foldergram        name of the service in the backend
+ *   OTEL_SERVICE_NAME=hypergram        name of the service in the backend
  *   OTEL_RESOURCE_ATTRIBUTES=env=prod,host=box
  *   OTEL_METRIC_EXPORT_INTERVAL=15000   how often the metrics are pushed
  */
@@ -29,8 +29,8 @@ import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
 import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 
-const SCOPE_NAME = 'foldergram';
-const TRACER_NAME = 'foldergram.ai';
+const SCOPE_NAME = 'hypergram';
+const TRACER_NAME = 'hypergram.ai';
 
 export interface AiUsageSample {
   /** The provider the analysis spent from. */
@@ -97,7 +97,7 @@ export function readResourceAttributes(): Record<string, string> {
 }
 
 function buildResource() {
-  const serviceName = (process.env.OTEL_SERVICE_NAME ?? 'foldergram').trim() || 'foldergram';
+  const serviceName = (process.env.OTEL_SERVICE_NAME ?? 'hypergram').trim() || 'hypergram';
 
   return resourceFromAttributes({
     'service.name': serviceName,
@@ -236,37 +236,37 @@ function getInstruments(): AiInstruments {
   const meter = metrics.getMeter(SCOPE_NAME);
 
   instruments = {
-    analyses: meter.createCounter('foldergram.ai.analyses', {
+    analyses: meter.createCounter('hypergram.ai.analyses', {
       description: 'AI analyses performed, by provider, model and outcome'
     }),
-    duration: meter.createHistogram('foldergram.ai.analysis.duration', {
+    duration: meter.createHistogram('hypergram.ai.analysis.duration', {
       description: 'How long an AI analysis took, in milliseconds',
       unit: 'ms'
     }),
-    stageDuration: meter.createHistogram('foldergram.ai.stage.duration', {
+    stageDuration: meter.createHistogram('hypergram.ai.stage.duration', {
       description: 'How long each stage of an AI analysis took, in milliseconds',
       unit: 'ms'
     }),
-    tokens: meter.createCounter('foldergram.ai.tokens', {
+    tokens: meter.createCounter('hypergram.ai.tokens', {
       description: 'Tokens spent on AI analyses, by provider, model and direction'
     }),
-    errors: meter.createCounter('foldergram.ai.errors', {
+    errors: meter.createCounter('hypergram.ai.errors', {
       description: 'AI analyses that failed, by provider and reason'
     }),
-    queueDepth: meter.createUpDownCounter('foldergram.ai.queue.depth', {
+    queueDepth: meter.createUpDownCounter('hypergram.ai.queue.depth', {
       description: 'Videos waiting in the AI analysis queue'
     }),
-    pauses: meter.createCounter('foldergram.ai.pauses', {
+    pauses: meter.createCounter('hypergram.ai.pauses', {
       description: 'Times the AI queue was paused, by cause'
     }),
-    concurrency: meter.createUpDownCounter('foldergram.ai.analysis.concurrency', {
+    concurrency: meter.createUpDownCounter('hypergram.ai.analysis.concurrency', {
       description: 'How many videos are analysed at the same time'
     }),
-    backlog: meter.createUpDownCounter('foldergram.ai.backlog', {
+    backlog: meter.createUpDownCounter('hypergram.ai.backlog', {
       description:
         'Videos of the library that are not analysed yet, by state (unanalysed, failed, pending)'
     }),
-    reconciled: meter.createCounter('foldergram.ai.reconciled', {
+    reconciled: meter.createCounter('hypergram.ai.reconciled', {
       description: 'Videos the reconciler put in the queue to keep up with the library'
     })
   };

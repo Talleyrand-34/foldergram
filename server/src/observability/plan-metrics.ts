@@ -9,12 +9,12 @@
  *
  * So the plan is published as four metrics:
  *
- *   foldergram.ai.plan.remaining        how much of the window is left, in %
- *   foldergram.ai.plan.time_left        how long it lasts at the current rate
- *   foldergram.ai.plan.rolls_over_in    how long until the window rolls over
- *   foldergram.ai.plan.contended        whether somebody else is in the pool
- *   foldergram.ai.plan.room_ratio       how much faster it could be spent
- *   foldergram.ai.plan.drain_rate       how fast the plan is being spent
+ *   hypergram.ai.plan.remaining        how much of the window is left, in %
+ *   hypergram.ai.plan.time_left        how long it lasts at the current rate
+ *   hypergram.ai.plan.rolls_over_in    how long until the window rolls over
+ *   hypergram.ai.plan.contended        whether somebody else is in the pool
+ *   hypergram.ai.plan.room_ratio       how much faster it could be spent
+ *   hypergram.ai.plan.drain_rate       how fast the plan is being spent
  *
  * They live in their own module because the plan is the AI plugin's
  * business, and because this file must not depend on anything else the
@@ -27,7 +27,7 @@
 
 import { metrics, type Attributes } from '@opentelemetry/api';
 
-const SCOPE_NAME = 'foldergram';
+const SCOPE_NAME = 'hypergram';
 
 /** One of the plan's windows, as it is published. */
 export interface PlanWindowSample {
@@ -92,26 +92,26 @@ function getInstruments(): PlanInstruments {
   const meter = metrics.getMeter(SCOPE_NAME);
 
   instruments = {
-    remaining: meter.createUpDownCounter('foldergram.ai.plan.remaining', {
+    remaining: meter.createUpDownCounter('hypergram.ai.plan.remaining', {
       description: 'How much of the plan window is left, as a percentage',
       unit: '%'
     }),
-    timeLeft: meter.createUpDownCounter('foldergram.ai.plan.time_left', {
+    timeLeft: meter.createUpDownCounter('hypergram.ai.plan.time_left', {
       description: 'How long the plan window lasts at the rate it is being spent',
       unit: 'h'
     }),
-    rollsOverIn: meter.createUpDownCounter('foldergram.ai.plan.rolls_over_in', {
+    rollsOverIn: meter.createUpDownCounter('hypergram.ai.plan.rolls_over_in', {
       description: 'How long until the plan window rolls over',
       unit: 's'
     }),
-    contended: meter.createUpDownCounter('foldergram.ai.plan.contended', {
+    contended: meter.createUpDownCounter('hypergram.ai.plan.contended', {
       description: 'Whether somebody else is using the plan (1) or not (0)'
     }),
-    roomRatio: meter.createUpDownCounter('foldergram.ai.plan.room_ratio', {
+    roomRatio: meter.createUpDownCounter('hypergram.ai.plan.room_ratio', {
       description:
         'How much faster the plan could be spent before a window runs out before it renews'
     }),
-    drainRate: meter.createUpDownCounter('foldergram.ai.plan.drain_rate', {
+    drainRate: meter.createUpDownCounter('hypergram.ai.plan.drain_rate', {
       description:
         'How fast the plan is being spent, in percentage points an hour, by everybody'
     })

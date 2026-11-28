@@ -80,7 +80,7 @@ describe('the plan as metrics', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const remaining = collected.get('foldergram.ai.plan.remaining');
+    const remaining = collected.get('hypergram.ai.plan.remaining');
     expect(remaining).toHaveLength(2);
     expect(remaining?.map((point) => point.attributes.window).sort()).toEqual([
       'interval',
@@ -89,13 +89,13 @@ describe('the plan as metrics', () => {
     expect(remaining?.find((point) => point.attributes.window === 'interval')?.value).toBe(87);
     expect(remaining?.every((point) => point.attributes.provider === 'minimax')).toBe(true);
 
-    const timeLeft = collected.get('foldergram.ai.plan.time_left');
+    const timeLeft = collected.get('hypergram.ai.plan.time_left');
     expect(timeLeft?.find((point) => point.attributes.window === 'weekly')?.value).toBe(31);
 
-    const rollsOver = collected.get('foldergram.ai.plan.rolls_over_in');
+    const rollsOver = collected.get('hypergram.ai.plan.rolls_over_in');
     expect(rollsOver?.find((point) => point.attributes.window === 'interval')?.value).toBe(7_200);
 
-    const contended = collected.get('foldergram.ai.plan.contended');
+    const contended = collected.get('hypergram.ai.plan.contended');
     expect(contended?.[0]?.value).toBe(0);
   });
 
@@ -116,7 +116,7 @@ describe('the plan as metrics', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const contended = collected.get('foldergram.ai.plan.contended');
+    const contended = collected.get('hypergram.ai.plan.contended');
     expect(contended?.[0]?.value).toBe(1);
   });
 
@@ -141,7 +141,7 @@ describe('the plan as metrics', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const remaining = collected.get('foldergram.ai.plan.remaining');
+    const remaining = collected.get('hypergram.ai.plan.remaining');
     expect(remaining?.reduce((total, point) => total + point.value, 0)).toBe(85);
   });
 
@@ -163,6 +163,6 @@ describe('the plan as metrics', () => {
     const collected = collect(exporter);
 
     // The plan is not being spent, so there is no projection to publish.
-    expect(collected.get('foldergram.ai.plan.time_left')).toBeUndefined();
+    expect(collected.get('hypergram.ai.plan.time_left')).toBeUndefined();
   });
 });

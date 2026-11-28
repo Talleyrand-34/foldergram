@@ -2,7 +2,7 @@
  * Reading a provider's shared plan.
  *
  * A paid plan is often shared: the same MiniMax Token Plan may serve a
- * person's editor assistant and foldergram's bulk analysis at the same time.
+ * person's editor assistant and hypergram's bulk analysis at the same time.
  * The plan knows how much *everybody* has used — MiniMax publishes it at
  * `/v1/token_plan/remains` — and that is the only way to tell "the pool is
  * mine" from "somebody else is in here".

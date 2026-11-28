@@ -136,19 +136,19 @@ describe('telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const analyses = collected.get('foldergram.ai.analyses');
+    const analyses = collected.get('hypergram.ai.analyses');
     expect(analyses).toHaveLength(1);
     expect(analyses?.[0]?.value).toBe(1);
     expect(analyses?.[0]?.attributes).toMatchObject({ provider: 'minimax', model: 'minimax-m2', status: 'completed' });
 
-    const duration = collected.get('foldergram.ai.analysis.duration');
+    const duration = collected.get('hypergram.ai.analysis.duration');
     expect(duration?.[0]?.value).toBe(1234);
 
     // One point per stage that actually ran.
-    const stages = collected.get('foldergram.ai.stage.duration') ?? [];
+    const stages = collected.get('hypergram.ai.stage.duration') ?? [];
     expect(stages.map((point) => point.attributes.stage).sort()).toEqual(['frames', 'llm', 'transcribe']);
 
-    const tokens = collected.get('foldergram.ai.tokens') ?? [];
+    const tokens = collected.get('hypergram.ai.tokens') ?? [];
     expect(tokens).toHaveLength(2);
     expect(tokens.map((point) => point.value).sort((a, b) => a - b)).toEqual([300, 1500]);
     expect(tokens.every((point) => point.attributes.provider === 'minimax')).toBe(true);
@@ -174,7 +174,7 @@ describe('telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const errors = collected.get('foldergram.ai.errors');
+    const errors = collected.get('hypergram.ai.errors');
     expect(errors).toHaveLength(1);
     expect(errors?.[0]?.attributes).toMatchObject({ provider: 'openai', error_kind: 'rate_limited' });
   });
@@ -218,10 +218,10 @@ describe('telemetry', () => {
 
     // The counter is an up-down one, so its value is the current depth and
     // not the sum of every depth that was ever published.
-    const depth = collected.get('foldergram.ai.queue.depth');
+    const depth = collected.get('hypergram.ai.queue.depth');
     expect(depth?.reduce((total, point) => total + point.value, 0)).toBe(2);
 
-    const pauses = collected.get('foldergram.ai.pauses');
+    const pauses = collected.get('hypergram.ai.pauses');
     expect(pauses?.[0]?.value).toBe(1);
     expect(pauses?.[0]?.attributes).toMatchObject({ provider: 'minimax', cause: 'rate_limit' });
   });

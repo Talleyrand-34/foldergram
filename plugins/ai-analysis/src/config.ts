@@ -508,7 +508,7 @@ export function normalizeQueuePolicy(raw: unknown): AiQueuePolicy {
 /**
  * A ready-made MiniMax provider.
  *
- * The foldergram server can reach `api.minimax.io` directly, so a MiniMax
+ * The hypergram server can reach `api.minimax.io` directly, so a MiniMax
  * provider does not need the local gateway at all.
  */
 export function minimaxProvider(id = "minimax"): AiProvider {

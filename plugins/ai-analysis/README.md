@@ -1,6 +1,6 @@
 # ai-analysis plugin
 
-AI-powered analysis for videos in Foldergram. Listens for new videos, runs
+AI-powered analysis for videos in Hypergram. Listens for new videos, runs
 vision + audio through the AI gateway on minisforum, and stores
 `{summary, domains, tags, transcript, language, sentiment}` per video.
 
@@ -77,7 +77,7 @@ The two differ in three ways, and the client handles them:
 - MiniMax understands the **thinking controls** (`reasoning_effort`,
   `thinking.type`), and the thinking content comes back in `reasoning_content`.
 
-The foldergram server reaches `api.minimax.io` **directly**, so a MiniMax
+The hypergram server reaches `api.minimax.io` **directly**, so a MiniMax
 provider needs no gateway at all — the *Add a MiniMax provider* button fills
 in the endpoint and the model; only the API key is missing.
 
@@ -230,7 +230,7 @@ The hard limits answer "when do I stop spending?". The smart mode answers a
 different question: **"is the plan shared right now?"**
 
 A plan is often shared: the same MiniMax Token Plan may serve a person's
-editor assistant and foldergram's bulk analysis at the same time. The plan
+editor assistant and hypergram's bulk analysis at the same time. The plan
 knows how much *everybody* used — MiniMax publishes it at
 `/v1/token_plan/remains` — so the queue can tell whether it is alone in the
 pool:

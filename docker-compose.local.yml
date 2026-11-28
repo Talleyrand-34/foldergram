@@ -1,6 +1,6 @@
 services:
-  foldergram:
+  hypergram:
     build:
       context: .
       dockerfile: Dockerfile
-    image: foldergram:local
+    image: hypergram:local

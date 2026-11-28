@@ -243,7 +243,7 @@ describe('SettingsView', () => {
     await flushPromises();
 
     expect(appStore.locale).toBe('es');
-    expect(window.localStorage.getItem('foldergram-locale')).toBe('es');
+    expect(window.localStorage.getItem('hypergram-locale')).toBe('es');
     expect(wrapper.text()).toContain('Idioma de la aplicación');
     expect(wrapper.text()).toContain('Controles de la biblioteca');
   });
@@ -379,7 +379,7 @@ describe('SettingsView', () => {
     await flushPromises();
 
     expect(wrapper.text()).not.toContain('Places from photo GPS data');
-    expect(window.localStorage.getItem('foldergram:places-onboarding-dismissed:v1')).toBe('1');
+    expect(window.localStorage.getItem('hypergram:places-onboarding-dismissed:v1')).toBe('1');
   });
 
   it('does not show the Places onboarding banner after geodata is prepared', async () => {

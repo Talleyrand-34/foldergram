@@ -29,7 +29,7 @@ describe.sequential('AVIF derivative strategy', () => {
   let readMediaMetadata: DerivativeServiceModule['readMediaMetadata'];
 
   beforeAll(async () => {
-    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'foldergram-avif-derivatives-'));
+    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'hypergram-avif-derivatives-'));
 
     vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('DATA_ROOT', path.join(tempRoot, 'data'));

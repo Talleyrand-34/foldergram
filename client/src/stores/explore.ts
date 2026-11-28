@@ -26,7 +26,7 @@ interface ExploreState {
   searchRequestToken: number;
 }
 
-const RECENT_SEARCHES_STORAGE_KEY = 'foldergram-recent-search-queries';
+const RECENT_SEARCHES_STORAGE_KEY = 'hypergram-recent-search-queries';
 const RECENT_SEARCH_LIMIT = 12;
 const MIN_COMMITTED_SEARCH_LENGTH = 3;
 

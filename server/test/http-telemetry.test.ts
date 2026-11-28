@@ -126,7 +126,7 @@ describe('http telemetry', () => {
     await provider.forceFlush();
     const collected = collect(exporter);
 
-    const duration = collected.get('foldergram.http.request.duration');
+    const duration = collected.get('hypergram.http.request.duration');
     expect(duration).toHaveLength(1);
     expect(duration?.[0]?.value).toBe(15);
     expect(duration?.[0]?.attributes).toMatchObject({
@@ -135,7 +135,7 @@ describe('http telemetry', () => {
       status_class: '2xx'
     });
 
-    const count = collected.get('foldergram.http.request.count');
+    const count = collected.get('hypergram.http.request.count');
     expect(count?.[0]?.value).toBe(1);
   });
 

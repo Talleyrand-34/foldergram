@@ -2,7 +2,7 @@
  * Transcoder — the seam between derivative generation and the machine that
  * actually runs ffmpeg.
  *
- * Foldergram used to run every ffmpeg call on the host that owns the
+ * Hypergram used to run every ffmpeg call on the host that owns the
  * gallery. That host is often a container with no GPU and a handful of CPU
  * cores, which makes video previews the slowest part of a scan. The
  * transcoder seam lets the same recipes run somewhere else: a box with a

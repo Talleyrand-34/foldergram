@@ -1,12 +1,12 @@
 /**
- * Mirroring an Instagram saved collection into a Foldergram collection.
+ * Mirroring an Instagram saved collection into a Hypergram collection.
  *
  * The media of an Instagram collection are already in the library — the sync
  * downloaded them — so mirroring is a matter of putting the matching rows into
- * a Foldergram collection of the same name.
+ * a Hypergram collection of the same name.
  *
  * The mapping is exact: gallery-dl lays media out as
- * `<author>/<media_id>.<ext>`, and Foldergram's `images.relative_path` has
+ * `<author>/<media_id>.<ext>`, and Hypergram's `images.relative_path` has
  * exactly that shape, so no translation is needed.
  */
 
@@ -34,9 +34,9 @@ export { describeSelection, selectCollections, type MirrorSelection };
 export interface CollectionMirrorResult {
   name: string;
   instagramId: string;
-  /** The Foldergram collection the media was put into. */
+  /** The Hypergram collection the media was put into. */
   collectionSlug: string | null;
-  /** True when the Foldergram collection was created by this mirror. */
+  /** True when the Hypergram collection was created by this mirror. */
   collectionCreated: boolean;
   /** Media the collection holds according to Instagram. */
   mediaCount: number;
@@ -263,7 +263,7 @@ export async function runMirrorJob(
     collection: InstagramCollection,
     onProgress?: (found: number) => void,
     /**
-     * The paths the Foldergram collection already holds. The enumeration
+     * The paths the Hypergram collection already holds. The enumeration
      * stops when it has seen enough of them in a row — and every media that
      * had to be reached.
      */
@@ -318,7 +318,7 @@ export async function runMirrorJob(
         : `Mirroring ${selected.length} collections`
     );
 
-    // The Foldergram collections are read ONCE for the whole job. Reading
+    // The Hypergram collections are read ONCE for the whole job. Reading
     // them per collection made the job quadratic: every read counts the
     // media of every collection.
     const summaries = await collectionRepository.listSummaries();
@@ -355,7 +355,7 @@ export async function runMirrorJob(
         completedCount: results.length
       };
 
-      // What the Foldergram collection already holds. The enumeration stops
+      // What the Hypergram collection already holds. The enumeration stops
       // when it has seen enough of these in a row — the collection is
       // caught up. A collection that was never mirrored has none of them,
       // so it is enumerated whole ✓ and arrives complete.
@@ -469,9 +469,9 @@ export function mergeImageLookups(
 }
 
 /**
- * Mirror one Instagram collection into a Foldergram collection.
+ * Mirror one Instagram collection into a Hypergram collection.
  *
- * The Foldergram collection is matched by name, case-insensitively — that is
+ * The Hypergram collection is matched by name, case-insensitively — that is
  * how `collectionRepository.create` decides whether a name is taken. An
  * existing collection with the same name is reused and the media is added to it.
  */

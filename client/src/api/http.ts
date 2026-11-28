@@ -1,5 +1,5 @@
-export const AUTH_REQUIRED_EVENT = 'foldergram:auth-required';
-const AUTH_REQUIRED_HEADER = 'x-foldergram-auth-required';
+export const AUTH_REQUIRED_EVENT = 'hypergram:auth-required';
+const AUTH_REQUIRED_HEADER = 'x-hypergram-auth-required';
 
 export class RequestError extends Error {
   readonly status: number;
@@ -17,7 +17,7 @@ export async function requestJson<T>(input: RequestInfo | URL, init?: RequestIni
   const isSafeRead = method === 'GET' || method === 'HEAD';
 
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-    headers.set('x-foldergram-intent', '1');
+    headers.set('x-hypergram-intent', '1');
   }
 
   const response = await fetch(input, {

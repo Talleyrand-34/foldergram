@@ -500,7 +500,7 @@ class ScanErrorCollector {
         this.reportError = error.message;
       });
       this.stream.write([
-        'Foldergram scan error report',
+        'Hypergram scan error report',
         `Generated at: ${new Date().toISOString()}`,
         `Run ID: ${this.runId}`,
         `Reason: ${this.reason}`,

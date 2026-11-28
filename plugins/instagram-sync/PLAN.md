@@ -1,10 +1,10 @@
 # instagram-sync plugin — plan
 
-Scheduled Instagram → Foldergram sync. Replaces the `insta.sh` script that runs
+Scheduled Instagram → Hypergram sync. Replaces the `insta.sh` script that runs
 `gallery-dl` by hand on `nas-host`.
 
 **v1 scope:**
-- Latest gallery-dl, **self-updatable from the Foldergram Web UI**.
+- Latest gallery-dl, **self-updatable from the Hypergram Web UI**.
 - **One source:** the saved-posts feed from the script —
   `https://www.instagram.com/rodantes_6/saved/`.
 - The plugin owns the gallery-dl working set: `cookies.txt`, `archive.sqlite`
@@ -271,19 +271,19 @@ unmatched by last-id vs. 725 unmatched by first-id.
 ### Why inside the gallery root
 
 **The gallery is a separate btrfs mount**; everything else under
-`/opt/foldergram-data` is on the root filesystem. Verified with `stat -f`:
+`/opt/hypergram-data` is on the root filesystem. Verified with `stat -f`:
 
 ```
-/opt/foldergram-data          ext2/ext3   ← root fs (loop3, 6.4 G, 2.0 G free)
-/opt/foldergram-data/gallery  btrfs       ← /dev/sdb, 5.5 T, 228 G free (96 % used)
+/opt/hypergram-data          ext2/ext3   ← root fs (loop3, 6.4 G, 2.0 G free)
+/opt/hypergram-data/gallery  btrfs       ← /dev/sdb, 5.5 T, 228 G free (96 % used)
 ```
 
-`/dev/sdb` is mounted **only** at `/opt/foldergram-data/gallery`
+`/dev/sdb` is mounted **only** at `/opt/hypergram-data/gallery`
 (`subvol=/@/@multimedia`).
 
 The root filesystem was **100 % full** on 2026-10-19 — that is what killed
 Postgres (`could not write to file "pg_wal/xlogtemp.26656": No space left on
-device` → `Connection terminated unexpectedly` → `foldergram.service` exit 1). It
+device` → `Connection terminated unexpectedly` → `hypergram.service` exit 1). It
 has since been resized to 6.4 G / 2.0 G free. The working set belongs on the
 5.5 T disk, not next to Postgres.
 
@@ -400,7 +400,7 @@ and the run fails with `gallery-dl-too-old` if it is below.
 
 ---
 
-## 6. Foldergram seams this plugin can use (verified)
+## 6. Hypergram seams this plugin can use (verified)
 
 ### Plugin contract — `server/src/plugins/types.ts`
 
@@ -438,7 +438,7 @@ import { databaseManager } from "../../../server/dist/db/database.js";
 import type { PluginContext } from "../../../server/dist/plugins/types.js";
 ```
 
-Verified on the deployed server: `/opt/foldergram/server/dist/plugins/types.js` exists.
+Verified on the deployed server: `/opt/hypergram/server/dist/plugins/types.js` exists.
 The plugin must use the same `../../../server/dist/...` form.
 
 ### Boot order — `server/src/index.ts`
@@ -537,8 +537,8 @@ are silently skipped by the scanner.
 ### Gallery root on disk
 
 `server/src/config/env.ts:106` — `galleryRoot = <DATA_ROOT>/gallery`, default
-`<repo>/data/gallery`. On the servers: `DATA_ROOT=/opt/foldergram-data`, so
-`galleryRoot = /opt/foldergram-data/gallery`.
+`<repo>/data/gallery`. On the servers: `DATA_ROOT=/opt/hypergram-data`, so
+`galleryRoot = /opt/hypergram-data/gallery`.
 
 ### Migrations
 
@@ -580,13 +580,13 @@ The live servers do **not** run Docker — there is no `docker` binary and the u
 plain systemd:
 
 ```
-/etc/systemd/system/foldergram.service
-  WorkingDirectory=/opt/foldergram/server
+/etc/systemd/system/hypergram.service
+  WorkingDirectory=/opt/hypergram/server
   ExecStart=/bin/sh -c 'node dist/scripts/migrate.js && exec node dist/index.js'
 ```
 
-`/opt/foldergram/` is a git checkout with `node_modules` present, and the deployed
-plugin lives at `/opt/foldergram/plugins/ai-analysis/` with a `dist/` build. Local
+`/opt/hypergram/` is a git checkout with `node_modules` present, and the deployed
+plugin lives at `/opt/hypergram/plugins/ai-analysis/` with a `dist/` build. Local
 `plugins/ai-analysis/dist/index.js` and the deployed copy have the **same md5**
 (`11afb0bf…`), so the deploy path is: build locally → copy `plugins/<name>/dist/`
 to the server alongside `server/dist/`. `CLAUDE.md`'s deployment section currently
@@ -604,7 +604,7 @@ the working set and swap symlinks without extra permission plumbing.
 ### Client seams
 
 - API client: `client/src/api/http.ts` exports `requestJson<T>(input, init)`. It
-  auto-sets `x-foldergram-intent: 1` on mutating methods, so plugin routes work
+  auto-sets `x-hypergram-intent: 1` on mutating methods, so plugin routes work
   with `requireTrustedMutationRequest` for free.
 - Existing plugin API client: `client/src/api/ai-analysis.ts` — the pattern to copy.
 - Router: `client/src/router/index.ts` — `/settings` and `/settings/ai` exist;
@@ -677,7 +677,7 @@ back, never log it, and never store it in the DB.
 ```
 plugins/instagram-sync/
   manifest.json           { name, version, description, entry: "dist/index.js", hooks: [], requireAuth: true }
-  package.json            @foldergram/instagram-sync-plugin, private, type: module
+  package.json            @hypergram/instagram-sync-plugin, private, type: module
   tsconfig.json           mirrors plugins/ai-analysis/tsconfig.json
   src/
     index.ts              default export Plugin; register(ctx) → load config, ensure work dir, start scheduler
@@ -730,7 +730,7 @@ See `IMPLEMENTATION.md` for the step-by-step build order.
 | 8 | **Rate limiting / IP ban.** The saved feed can be large. | `-A` budget; a long timeout; one run at a time. A 429 surfaces as `failed`, not a crash. |
 | 9 | **Disk growth.** The library is already 541 GB and the data disk is 96 % full (228 GB free). | The plugin does not delete anything. Retention is out of scope for v1 — but the disk pressure is real. |
 | 10 | **Terms of service.** Downloading saved posts is not sanctioned by Instagram. | The user is downloading their own saved content for personal use. Worth being aware of; not a blocker for a personal self-hosted gallery. |
-| 11 | **`.heic` files are not indexed.** gallery-dl emits `.heic` for some carousels; Foldergram does not list `.heic` as supported. | Harmless (files land, are ignored by the scanner). Out of scope for v1. |
+| 11 | **`.heic` files are not indexed.** gallery-dl emits `.heic` for some carousels; Hypergram does not list `.heic` as supported. | Harmless (files land, are ignored by the scanner). Out of scope for v1. |
 | 12 | **The plugin's own files land in the gallery tree.** `cookies.txt` and `archive.sqlite` sit inside `galleryRoot`. | They live under a hidden `.instagram-sync/` segment, which the scanner skips (`isHiddenPath`). Verified against `scanner-service.ts:952`. |
 
 ---

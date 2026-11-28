@@ -38,7 +38,7 @@
   "auth": {
     "gate": {
       "eyebrow": "Contraseña compartida",
-      "title": "Desbloquear Foldergram",
+      "title": "Desbloquear Hypergram",
       "passwordLabel": "Contraseña",
       "descriptionPassword": "Esta biblioteca acepta la contraseña de administrador o la de visualización para el acceso local.",
       "descriptionAdmin": "Esta biblioteca está protegida con la contraseña de administrador para acceso local y de homelab.",
@@ -62,7 +62,7 @@
   },
   "nav": {
     "primary": "Navegación principal",
-    "foldergramHome": "Inicio de Foldergram",
+    "hypergramHome": "Inicio de Hypergram",
     "home": "Inicio",
     "reels": "Reels",
     "search": "Buscar",
@@ -147,7 +147,7 @@
       "migration": {
         "eyebrow": "Migración de stories",
         "title": "Esta biblioteca puede que ya use carpetas llamadas stories",
-        "description": "Foldergram ahora puede tratar stories/ como stories de perfil y destacados de forma predeterminada. Elige si quieres mantener el comportamiento heredado de las carpetas o cambiar al nuevo modo reservado de stories y luego vuelve a escanear la biblioteca.",
+        "description": "Hypergram ahora puede tratar stories/ como stories de perfil y destacados de forma predeterminada. Elige si quieres mantener el comportamiento heredado de las carpetas o cambiar al nuevo modo reservado de stories y luego vuelve a escanear la biblioteca.",
         "dismissAria": "Descartar aviso de migración de stories",
         "useFeature": "Usar función de Stories",
         "keepLegacy": "Mantener comportamiento heredado",
@@ -446,7 +446,7 @@
       "deletionRecovery": {
         "eyebrow": "Advertencia de recuperación de eliminación",
         "title": "{count} eliminación permanente necesita atención",
-        "description": "Foldergram no pudo finalizar ni revertir la operación de forma segura. Los archivos en cuarentena y el diario no se modificaron. El servidor y la biblioteca siguen disponibles.",
+        "description": "Hypergram no pudo finalizar ni revertir la operación de forma segura. Los archivos en cuarentena y el diario no se modificaron. El servidor y la biblioteca siguen disponibles.",
         "postLabel": "Publicación {postId}"
       },
       "scanWarning": {
@@ -501,7 +501,7 @@
         "description": "La contraseña de administrador se almacena como un hash de una sola vía y desbloquea este navegador con una cookie de sesión firmada.",
         "buttonLoading": "Activando...",
         "buttonIdle": "Activar contraseña de administrador",
-        "success": "La contraseña de administrador ya está activada para esta instancia de Foldergram.",
+        "success": "La contraseña de administrador ya está activada para esta instancia de Hypergram.",
         "error": "No se pudo activar la contraseña de administrador."
       },
       "change": {
@@ -542,7 +542,7 @@
         "summaryCopy": {
           "enableAdminFirst": "La configuración de acceso de visor estará disponible después de activar la contraseña de administrador.",
           "viewerPasswordEnabled": "Los visores pueden iniciar sesión con la contraseña de visor separada, usar me gusta compartidos y navegar sin controles de administrador. Para reemplazar esa contraseña, introduce una nueva abajo. No se requiere la contraseña actual del visor.",
-          "publicEnabled": "Cualquiera que pueda acceder a este Foldergram puede navegar sin iniciar sesión. Los favoritos permanecen solo en el navegador actual, y los administradores pueden elevar desde Más con la contraseña de administrador.",
+          "publicEnabled": "Cualquiera que pueda acceder a este Hypergram puede navegar sin iniciar sesión. Los favoritos permanecen solo en el navegador actual, y los administradores pueden elevar desde Más con la contraseña de administrador.",
           "off": "Solo la contraseña de administrador puede desbloquear la app en este momento. Activa el modo de contraseña de visor abajo si quieres un inicio de sesión solo de navegación."
         },
         "helper": {
@@ -571,7 +571,7 @@
       "danger": {
         "title": "Zona de peligro",
         "disableTitle": "Desactivar contraseña de administrador",
-        "disableDescription": "Vuelve a desactivar la contraseña de administrador para esta instancia de Foldergram.",
+        "disableDescription": "Vuelve a desactivar la contraseña de administrador para esta instancia de Hypergram.",
         "showForm": "Desactivar acceso",
         "hideForm": "Ocultar formulario",
         "buttonLoading": "Desactivando...",
@@ -636,7 +636,7 @@
       "viewLikes": "Ver me gusta",
       "viewFavorites": "Ver favoritos",
       "openFolder": "Abrir",
-      "openSourceText": "Foldergram es de código abierto.",
+      "openSourceText": "Hypergram es de código abierto.",
       "viewOnGitHub": "Ver en GitHub"
     },
     "rebuildNotice": {

@@ -22,7 +22,7 @@ import {
 
 import { getInstruments } from './instruments.js';
 
-const TRACER_NAME = 'foldergram.http';
+const TRACER_NAME = 'hypergram.http';
 
 export interface HttpRequestSample {
   /** The method of the request. */
@@ -42,11 +42,11 @@ interface HttpInstruments {
 
 function getHttpInstruments(): HttpInstruments {
   return getInstruments('http', (meter) => ({
-    duration: meter.createHistogram('foldergram.http.request.duration', {
+    duration: meter.createHistogram('hypergram.http.request.duration', {
       description: 'How long an API request took, in milliseconds',
       unit: 'ms'
     }),
-    count: meter.createCounter('foldergram.http.request.count', {
+    count: meter.createCounter('hypergram.http.request.count', {
       description: 'API requests served, by method, route and status class'
     })
   }));

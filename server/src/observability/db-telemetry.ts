@@ -18,7 +18,7 @@ import { SpanStatusCode, trace, type Attributes, type Counter, type Histogram } 
 
 import { getInstruments } from './instruments.js';
 
-const TRACER_NAME = 'foldergram.db';
+const TRACER_NAME = 'hypergram.db';
 
 /** The drivers that can be measured. */
 export type DbDialect = 'sqlite' | 'postgres';
@@ -90,11 +90,11 @@ interface DbInstruments {
 
 function getDbInstruments(): DbInstruments {
   return getInstruments('db', (meter) => ({
-    duration: meter.createHistogram('foldergram.db.query.duration', {
+    duration: meter.createHistogram('hypergram.db.query.duration', {
       description: 'How long a database query took, in milliseconds',
       unit: 'ms'
     }),
-    count: meter.createCounter('foldergram.db.query.count', {
+    count: meter.createCounter('hypergram.db.query.count', {
       description: 'Database queries performed, by dialect, operation and outcome'
     })
   }));

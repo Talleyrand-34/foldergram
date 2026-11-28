@@ -32,19 +32,19 @@ interface CacheInstruments {
 
 function getCacheInstruments(): CacheInstruments {
   return getInstruments('cache', (meter) => ({
-    hits: meter.createCounter('foldergram.cache.hit', {
+    hits: meter.createCounter('hypergram.cache.hit', {
       description: 'Answers the cache had ready'
     }),
-    misses: meter.createCounter('foldergram.cache.miss', {
+    misses: meter.createCounter('hypergram.cache.miss', {
       description: 'Answers the cache had to compute'
     }),
-    writes: meter.createCounter('foldergram.cache.write', {
+    writes: meter.createCounter('hypergram.cache.write', {
       description: 'Answers the cache kept'
     }),
-    errors: meter.createCounter('foldergram.cache.error', {
+    errors: meter.createCounter('hypergram.cache.error', {
       description: 'Times the cache server could not be reached'
     }),
-    backend: meter.createUpDownCounter('foldergram.cache.backend', {
+    backend: meter.createUpDownCounter('hypergram.cache.backend', {
       description: 'Which backend the cache is using (1 = in use, 0 = not)'
     })
   }));
@@ -102,15 +102,15 @@ export function resetCacheTelemetry(): void {
 
 /** The instruments, for the tests that need to know the names. */
 export const CACHE_METRIC_NAMES = {
-  hits: 'foldergram.cache.hit',
-  misses: 'foldergram.cache.miss',
-  writes: 'foldergram.cache.write',
-  errors: 'foldergram.cache.error',
-  backend: 'foldergram.cache.backend'
+  hits: 'hypergram.cache.hit',
+  misses: 'hypergram.cache.miss',
+  writes: 'hypergram.cache.write',
+  errors: 'hypergram.cache.error',
+  backend: 'hypergram.cache.backend'
 } as const;
 
 /** The meter the instruments belong to. */
-export const CACHE_METER_SCOPE = 'foldergram';
+export const CACHE_METER_SCOPE = 'hypergram';
 
 /** Exposed so a test can build a meter provider of its own. */
 export { metrics as otelMetrics };

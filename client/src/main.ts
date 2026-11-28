@@ -10,7 +10,7 @@ import { pinia } from './stores/pinia';
 import './styles/base.css';
 import 'virtual:uno.css';
 
-const DEV_SERVICE_WORKER_RESET_KEY = 'foldergram-dev-service-worker-reset';
+const DEV_SERVICE_WORKER_RESET_KEY = 'hypergram-dev-service-worker-reset';
 
 async function disableServiceWorkerInDevelopment(): Promise<boolean> {
   if (!('serviceWorker' in navigator)) {
@@ -27,7 +27,7 @@ async function disableServiceWorkerInDevelopment(): Promise<boolean> {
 
   if ('caches' in window) {
     const cacheKeys = await window.caches.keys();
-    await Promise.all(cacheKeys.filter((key) => key.startsWith('foldergram-')).map((key) => window.caches.delete(key)));
+    await Promise.all(cacheKeys.filter((key) => key.startsWith('hypergram-')).map((key) => window.caches.delete(key)));
   }
 
   if (navigator.serviceWorker.controller && window.sessionStorage.getItem(DEV_SERVICE_WORKER_RESET_KEY) !== '1') {

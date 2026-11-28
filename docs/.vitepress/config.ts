@@ -10,6 +10,7 @@ const guideItems = [
 const productItems = [
   { text: 'How It Works', link: '/how-it-works' },
   { text: 'Features', link: '/features' },
+  { text: 'Efficiency', link: '/efficiency' },
   { text: 'Media Processing', link: '/media-processing' },
   { text: 'The Context of an Analysis', link: '/ai-analysis-context' },
   { text: 'Security', link: '/security' }
@@ -24,8 +25,9 @@ const referenceItems = [
 ];
 
 export default defineConfig({
-  title: 'Foldergram',
-  description: 'Documentation for Foldergram, the local-first photo and video gallery.',
+  title: 'Hypergram',
+  description:
+    'Documentation for Hypergram, the Postgres-backed, AI-aware gallery for your local folders.',
   lang: 'en-US',
   cleanUrls: true,
   lastUpdated: true,
@@ -36,7 +38,7 @@ export default defineConfig({
   ],
   themeConfig: {
     logo: '/logo.svg',
-    siteTitle: 'Foldergram',
+    siteTitle: 'Hypergram',
     search: {
       provider: 'local'
     },
@@ -48,10 +50,10 @@ export default defineConfig({
       { text: 'How It Works', link: '/how-it-works' },
       { text: 'API', link: '/api' },
       { text: 'Security', link: '/security' },
-      { text: 'Demo', link: 'https://foldergram.intentdeep.com/' }
+      { text: 'Upstream', link: 'https://github.com/foldergram/foldergram' }
     ],
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/foldergram/foldergram' }
+      { icon: 'github', link: 'https://github.com/Talleyrand-34/hypergram' }
     ],
     sidebar: [
       {
@@ -72,8 +74,9 @@ export default defineConfig({
       label: 'On this page'
     },
     footer: {
-      message: 'Released under the AGPL-3.0 License.',
-      copyright: 'Copyright © 2026 Sajjad Ali'
+      message:
+        'Released under the AGPL-3.0 License. Hypergram is a fork of Foldergram by Sajjad Ali.',
+      copyright: 'Copyright © 2026 Sajjad Ali and the Hypergram contributors'
     }
   }
 });

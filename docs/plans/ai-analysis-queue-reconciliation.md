@@ -98,7 +98,7 @@ is not — the log line that would have caught this on 19 November.
 | file | what |
 | --- | --- |
 | `server/db/migrations/{postgres,sqlite}/0031_ai_analysis_queue.sql` | `ai_attempts`, `ai_next_attempt_at` |
-| `server/src/observability/telemetry.ts` | `foldergram.ai.backlog`, `foldergram.ai.reconciled` |
+| `server/src/observability/telemetry.ts` | `hypergram.ai.backlog`, `hypergram.ai.reconciled` |
 | `plugins/ai-analysis/src/config.ts` | the queue policy: type, defaults, normalisation, merge |
 | `plugins/ai-analysis/src/configStore.ts` | the policy in the view, seeded from the environment |
 | `plugins/ai-analysis/src/storage.ts` | the backlog query, the bounded queueing, the attempt bookkeeping |

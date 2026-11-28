@@ -1,11 +1,11 @@
 ---
 title: Quick Start
-description: Get Foldergram running locally with a real gallery structure and verified defaults.
+description: Get Hypergram running locally with a real gallery structure and verified defaults.
 ---
 
 # Quick Start
 
-Docker Compose is the recommended way to run Foldergram.
+Docker Compose is the recommended way to run Hypergram.
 
 It gives you the quickest path to a working install and includes the media
 tooling needed for video support and animated AVIF processing, so you do not
@@ -25,7 +25,7 @@ data/
 
 ## 2. Put media into folders under `data/gallery`
 
-Foldergram does not index loose files placed directly in the gallery root.
+Hypergram does not index loose files placed directly in the gallery root.
 
 ```text
 data/
@@ -85,7 +85,7 @@ The included compose file:
 - uses internal container paths under `/app/data`
 - relies on the image's bundled `ffmpeg` and `ffprobe`
 
-Container startup also runs pending SQLite migrations automatically before the
+Container startup also runs pending migrations automatically before the
 app opens the persistent database.
 
 For the default Docker Compose setup, the container uses the image's built-in
@@ -123,7 +123,7 @@ index. Existing libraries keep using the current index on startup; run
 `Scan Library` from Settings whenever you want to refresh the library after
 changes.
 
-On later upgrades, startup automatically applies pending SQLite migrations
+On later upgrades, startup automatically applies pending migrations
 before the app reuses the existing database.
 
 If you want the lowest upfront derivative work for a large library in Docker,
@@ -137,7 +137,7 @@ DERIVATIVE_MODE=lazy
 That combination keeps image detail pages on originals and generates missing
 thumbnails or previews only when they are first requested.
 
-If you plan to expose Foldergram on a homelab or LAN, open Settings after the
+If you plan to expose Hypergram on a homelab or LAN, open Settings after the
 first load and enable the admin password. From there, you can keep admin-only
 access, add a separate viewer password, or switch to public browse mode.
 
@@ -148,17 +148,17 @@ Inside Settings:
 - `Scan & Library` contains manual scan plus rebuild actions
 
 If a scan finishes with skipped corrupt or unreadable supported media, the
-admin scan panel shows the full report path for that run. Foldergram writes
+admin scan panel shows the full report path for that run. Hypergram writes
 those per-run reports under `<DATA_ROOT>/scan-errors/` and marks the run
 `completed_with_errors`.
 
-Until you enable password protection, Foldergram starts without an auth gate,
+Until you enable password protection, Hypergram starts without an auth gate,
 so Settings and the library-maintenance controls are available immediately to
 whoever can reach the app.
 
 ## Optional: run from source for development
 
-Foldergram is a `pnpm` workspace monorepo with three workspaces:
+Hypergram is a `pnpm` workspace monorepo with three workspaces:
 
 - `server`
 - `client`
@@ -206,7 +206,7 @@ pnpm build:docs
 
 ## What to expect after startup
 
-- Feed, folder pages, likes, explore, and moments read from SQLite, not directly from disk.
+- Feed, folder pages, likes, explore, and moments read from the database, not directly from disk.
 - Thumbnails are generated under `data/thumbnails`.
 - Previews are generated under `data/previews`.
 - In the default unprotected state, Settings is available immediately.

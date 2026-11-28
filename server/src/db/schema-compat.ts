@@ -202,9 +202,9 @@ function cleanOptionalBaselineForeignKeys(database: DatabaseSync): void {
 
 function rebuildFoldersWithBaselineForeignKeys(database: DatabaseSync): void {
   database.exec(`
-    DROP TABLE IF EXISTS __foldergram_baseline_folders;
+    DROP TABLE IF EXISTS __hypergram_baseline_folders;
 
-    CREATE TABLE __foldergram_baseline_folders (
+    CREATE TABLE __hypergram_baseline_folders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       slug TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
@@ -217,10 +217,10 @@ function rebuildFoldersWithBaselineForeignKeys(database: DatabaseSync): void {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (avatar_image_id) REFERENCES images(id),
-      FOREIGN KEY (story_owner_folder_id) REFERENCES __foldergram_baseline_folders(id) ON DELETE SET NULL
+      FOREIGN KEY (story_owner_folder_id) REFERENCES __hypergram_baseline_folders(id) ON DELETE SET NULL
     );
 
-    INSERT INTO __foldergram_baseline_folders(
+    INSERT INTO __hypergram_baseline_folders(
       id,
       slug,
       name,
@@ -248,15 +248,15 @@ function rebuildFoldersWithBaselineForeignKeys(database: DatabaseSync): void {
     FROM folders;
 
     DROP TABLE folders;
-    ALTER TABLE __foldergram_baseline_folders RENAME TO folders;
+    ALTER TABLE __hypergram_baseline_folders RENAME TO folders;
   `);
 }
 
 function rebuildImagesWithBaselineForeignKeys(database: DatabaseSync): void {
   database.exec(`
-    DROP TABLE IF EXISTS __foldergram_baseline_images;
+    DROP TABLE IF EXISTS __hypergram_baseline_images;
 
-    CREATE TABLE __foldergram_baseline_images (
+    CREATE TABLE __hypergram_baseline_images (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       folder_id INTEGER NOT NULL,
       place_id INTEGER NULL,
@@ -293,7 +293,7 @@ function rebuildImagesWithBaselineForeignKeys(database: DatabaseSync): void {
       FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE SET NULL
     );
 
-    INSERT INTO __foldergram_baseline_images(
+    INSERT INTO __hypergram_baseline_images(
       id,
       folder_id,
       place_id,
@@ -363,7 +363,7 @@ function rebuildImagesWithBaselineForeignKeys(database: DatabaseSync): void {
     FROM images;
 
     DROP TABLE images;
-    ALTER TABLE __foldergram_baseline_images RENAME TO images;
+    ALTER TABLE __hypergram_baseline_images RENAME TO images;
   `);
 }
 

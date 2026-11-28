@@ -64,11 +64,11 @@ At boot, the server process:
 3. listens on `DEV_SERVER_PORT`
 4. asks the scanner whether startup should scan, stay idle, or block for rebuild
 
-If `DB_DIR` is unavailable, Foldergram keeps the existing fallback behavior:
+If `DB_DIR` is unavailable, Hypergram keeps the existing fallback behavior:
 it skips Dbmate for that run and uses an in-memory SQLite database instead.
 
 If the scanner decides startup should be blocked because the gallery root
-changed and relocation validation failed, Foldergram defers scanning until the
+changed and relocation validation failed, Hypergram defers scanning until the
 user performs a rebuild.
 
 ## Watcher behavior
@@ -103,7 +103,7 @@ pnpm test
 
 ## Schema migrations
 
-Foldergram keeps two schema references in sync:
+Hypergram keeps two schema references in sync:
 
 - `server/src/db/schema.ts` for the current readable schema snapshot
 - `server/db/migrations/*.sql` for ordered Dbmate migrations
@@ -127,7 +127,7 @@ Use `pnpm migrate` to apply pending migrations without starting the app.
 
 ## Client localization
 
-Foldergram's client locale files live in `client/src/locales/`.
+Hypergram's client locale files live in `client/src/locales/`.
 
 - `en.json` is the canonical locale tree for app-owned UI copy
 - `es.json` and `zh.json` are shipped locales and must stay key-aligned with `en.json`

@@ -101,16 +101,16 @@ export class RemoteTranscoder implements Transcoder {
 
     const headers: Record<string, string> = {
       'content-type': 'application/octet-stream',
-      'x-foldergram-label': request.label,
-      'x-foldergram-plans': Buffer.from(JSON.stringify({ plans }), 'utf8').toString('base64'),
-      'x-foldergram-input-name': path.basename(request.inputPath),
-      'x-foldergram-output-name': path.basename(request.outputPath)
+      'x-hypergram-label': request.label,
+      'x-hypergram-plans': Buffer.from(JSON.stringify({ plans }), 'utf8').toString('base64'),
+      'x-hypergram-input-name': path.basename(request.inputPath),
+      'x-hypergram-output-name': path.basename(request.outputPath)
     };
 
     // The agent gives the high priority jobs the free slots first, so the
     // work the gallery is waiting for is never stuck behind a plugin's job.
     if (request.priority) {
-      headers['x-foldergram-priority'] = request.priority;
+      headers['x-hypergram-priority'] = request.priority;
     }
 
     if (this.token) {

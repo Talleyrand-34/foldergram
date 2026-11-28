@@ -1,6 +1,6 @@
 # instagram-sync
 
-Scheduled Instagram → Foldergram sync. Replaces the `insta.sh` script that runs
+Scheduled Instagram → Hypergram sync. Replaces the `insta.sh` script that runs
 `gallery-dl` by hand on `nas-host`.
 
 ## What it does
@@ -8,7 +8,7 @@ Scheduled Instagram → Foldergram sync. Replaces the `insta.sh` script that run
 1. Runs a vendored **gallery-dl** against an Instagram saved-posts feed.
 2. Downloads land **directly in the gallery** — no staging directory, no move
    step.
-3. The files that came down are handed to Foldergram's scanner so they appear
+3. The files that came down are handed to Hypergram's scanner so they appear
    in the library immediately.
 4. A **poll** refreshes the library and the saved collections on an interval
    the user configures from the Web UI (the plugin owns its own timer).
@@ -169,7 +169,7 @@ The working set lives **inside the gallery root** for two reasons:
 - the gallery is a separate **btrfs mount** (`/dev/sdb`, 5.5 T); everything else
   under `DATA_ROOT` is on the small root filesystem, which was 100 % full on
   2026-10-19 and took Postgres down with it;
-- the `.instagram-sync` segment is hidden, so Foldergram's scanner skips it
+- the `.instagram-sync` segment is hidden, so Hypergram's scanner skips it
   (`isHiddenPath`, `server/src/utils/path-utils.ts:24`) and never tries to
   index the cookie or the archive.
 
@@ -284,8 +284,8 @@ explicitly:**
 
 ```bash
 rsync -az --delete plugins/instagram-sync/dist/ \
-  <user>@192.0.2.37:/opt/foldergram/plugins/instagram-sync/dist/
-ssh <user>@192.0.2.37 "systemctl restart foldergram"
+  <user>@192.0.2.37:/opt/hypergram/plugins/instagram-sync/dist/
+ssh <user>@192.0.2.37 "systemctl restart hypergram"
 ```
 
 The first run also needs the cookie and the archive in place — see
@@ -294,7 +294,7 @@ The first run also needs the cookie and the archive in place — see
 ### ⚠️ The gallery must be writable by the server
 
 The gallery is a **shared** btrfs volume: `nas-host` writes to it over NFS and
-the server mounts the same storage at `/opt/foldergram-data/gallery`. The two
+the server mounts the same storage at `/opt/hypergram-data/gallery`. The two
 hosts see the same files with **different owners**, because they have
 different uid mappings:
 

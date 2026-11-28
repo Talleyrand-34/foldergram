@@ -21,7 +21,7 @@ interface LikesState {
   initialized: boolean;
 }
 
-const LOCAL_FAVORITES_STORAGE_KEY = 'foldergram-local-favorites';
+const LOCAL_FAVORITES_STORAGE_KEY = 'hypergram-local-favorites';
 
 function isFeedItem(value: unknown): value is FeedItem {
   if (!value || typeof value !== 'object') {

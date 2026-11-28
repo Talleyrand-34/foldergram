@@ -56,7 +56,7 @@ export function isProfilingEnabled(): boolean {
  */
 function buildTags(): Record<string, string> {
   const attributes = readResourceAttributes();
-  const serviceName = (process.env.OTEL_SERVICE_NAME ?? 'foldergram').trim() || 'foldergram';
+  const serviceName = (process.env.OTEL_SERVICE_NAME ?? 'hypergram').trim() || 'hypergram';
 
   return {
     env: attributes.env ?? 'unknown',

@@ -1,6 +1,6 @@
 ---
 title: API
-description: Backend endpoints, parameters, response shapes, and mutation rules in Foldergram.
+description: Backend endpoints, parameters, response shapes, and mutation rules in Hypergram.
 ---
 
 # API
@@ -17,7 +17,7 @@ All documented routes come from `server/src/routes/api.ts`.
 
 ## Authentication and protected routes
 
-Foldergram can optionally require a role-bearing password session.
+Hypergram can optionally require a role-bearing password session.
 
 When password protection is enabled:
 
@@ -39,7 +39,7 @@ All mutating API routes are protected by `requireTrustedMutationRequest`.
 ### Required header
 
 ```http
-x-foldergram-intent: 1
+x-hypergram-intent: 1
 ```
 
 ### Local-origin checks
@@ -51,7 +51,7 @@ For mutating requests:
 - in production, loopback origins are allowed and same-host origins are allowed when they match the host serving the app on `SERVER_PORT`
 - if `Origin` is absent but `Referer` is present, the same loopback check is applied to the referer origin
 
-The shipped frontend adds `x-foldergram-intent: 1` automatically for `POST`,
+The shipped frontend adds `x-hypergram-intent: 1` automatically for `POST`,
 `PUT`, `PATCH`, and `DELETE` requests.
 
 ## Common error behavior
@@ -1400,7 +1400,7 @@ When `deleteSourceFolder=false`:
 
 - direct posts in that folder are permanently deleted
 - child folders below that path are kept
-- Foldergram tries to remove now-empty directories
+- Hypergram tries to remove now-empty directories
 
 When `deleteSourceFolder=true`:
 

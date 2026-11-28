@@ -1,6 +1,6 @@
 {
-  "name": "Foldergram",
-  "short_name": "Foldergram",
+  "name": "Hypergram",
+  "short_name": "Hypergram",
   "description": "A local-only photo and video gallery for folders.",
   "start_url": "/",
   "scope": "/",

@@ -50,7 +50,7 @@ describe.sequential('remote transcoder', () => {
   let remote: RemoteModule;
 
   beforeAll(async () => {
-    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'foldergram-transcoder-'));
+    tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'hypergram-transcoder-'));
   });
 
   afterAll(async () => {
@@ -133,12 +133,12 @@ describe.sequential('remote transcoder', () => {
 
     const headers = calls[0]?.init.headers as Record<string, string>;
     expect(headers.authorization).toBe('Bearer secret');
-    expect(headers['x-foldergram-label']).toBe('video-preview');
-    expect(headers['x-foldergram-input-name']).toBe('clip.mp4');
-    expect(headers['x-foldergram-output-name']).toBe('clip.mp4');
+    expect(headers['x-hypergram-label']).toBe('video-preview');
+    expect(headers['x-hypergram-input-name']).toBe('clip.mp4');
+    expect(headers['x-hypergram-output-name']).toBe('clip.mp4');
 
     const sent = JSON.parse(
-      Buffer.from(headers['x-foldergram-plans'], 'base64').toString('utf8')
+      Buffer.from(headers['x-hypergram-plans'], 'base64').toString('utf8')
     ) as { plans: Array<{ encoder: string }> };
     expect(sent.plans.map((plan) => plan.encoder)).toEqual(['vaapi', 'software']);
 
@@ -174,7 +174,7 @@ describe.sequential('remote transcoder', () => {
     });
 
     const headers = calls[0]?.init.headers as Record<string, string>;
-    expect(headers['x-foldergram-priority']).toBe('high');
+    expect(headers['x-hypergram-priority']).toBe('high');
   });
 
   it('leaves the priority out when the request does not name one', async () => {
@@ -205,8 +205,8 @@ describe.sequential('remote transcoder', () => {
     });
 
     const headers = calls[0]?.init.headers as Record<string, string>;
-    expect(headers['x-foldergram-priority']).toBeUndefined();
-    expect(headers['x-foldergram-label']).toBe('ai-audio');
+    expect(headers['x-hypergram-priority']).toBeUndefined();
+    expect(headers['x-hypergram-label']).toBe('ai-audio');
   });
 
   it('keeps the token out of the configuration the browser sees', async () => {
@@ -497,7 +497,7 @@ describe.sequential('remote transcoder', () => {
 
     const headers = calls[0]?.init.headers as Record<string, string>;
     const sent = JSON.parse(
-      Buffer.from(headers['x-foldergram-plans'], 'base64').toString('utf8')
+      Buffer.from(headers['x-hypergram-plans'], 'base64').toString('utf8')
     ) as { plans: Array<{ encoder: string }> };
 
     expect(sent.plans.map((plan) => plan.encoder)).toEqual(['software']);

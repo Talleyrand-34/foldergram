@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
- * The agent runs the heavy ffmpeg work for a Foldergram server, and it has a
+ * The agent runs the heavy ffmpeg work for a Hypergram server, and it has a
  * fixed number of slots. The queue is shared with the plugins - the AI
  * analysis plugin sends its audio extractions as `ai-audio` jobs - so the
  * work the gallery itself waits for has to take the free slots first.
@@ -64,7 +64,7 @@ exit 0
 `;
 
 async function startAgent(): Promise<AgentHandle> {
-  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'foldergram-agent-'));
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'hypergram-agent-'));
   const ffmpegPath = path.join(tempRoot, 'ffmpeg');
   await fs.writeFile(ffmpegPath, FAKE_FFMPEG, { mode: 0o755 });
 
@@ -74,15 +74,15 @@ async function startAgent(): Promise<AgentHandle> {
   const child = (await import('node:child_process')).spawn(process.execPath, [agentPath], {
     env: {
       ...process.env,
-      FOLDERGRAM_TRANSCODER_HOST: '127.0.0.1',
-      FOLDERGRAM_TRANSCODER_PORT: String(port),
-      FOLDERGRAM_TRANSCODER_ALLOW_ANONYMOUS: '1',
-      FOLDERGRAM_TRANSCODER_TOKEN: '',
-      FOLDERGRAM_TRANSCODER_CONCURRENCY: '1',
-      FOLDERGRAM_TRANSCODER_QUEUE: '8',
-      FOLDERGRAM_TRANSCODER_TMP: path.join(tempRoot, 'jobs'),
-      FOLDERGRAM_TRANSCODER_FFMPEG: ffmpegPath,
-      FOLDERGRAM_TRANSCODER_TIMEOUT_MS: '60000'
+      HYPERGRAM_TRANSCODER_HOST: '127.0.0.1',
+      HYPERGRAM_TRANSCODER_PORT: String(port),
+      HYPERGRAM_TRANSCODER_ALLOW_ANONYMOUS: '1',
+      HYPERGRAM_TRANSCODER_TOKEN: '',
+      HYPERGRAM_TRANSCODER_CONCURRENCY: '1',
+      HYPERGRAM_TRANSCODER_QUEUE: '8',
+      HYPERGRAM_TRANSCODER_TMP: path.join(tempRoot, 'jobs'),
+      HYPERGRAM_TRANSCODER_FFMPEG: ffmpegPath,
+      HYPERGRAM_TRANSCODER_TIMEOUT_MS: '60000'
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -127,14 +127,14 @@ async function runJob(
 
   const headers: Record<string, string> = {
     'content-type': 'application/octet-stream',
-    'x-foldergram-plans': plans,
-    'x-foldergram-label': options.label,
-    'x-foldergram-input-name': options.inputName,
-    'x-foldergram-output-name': 'out.mp4'
+    'x-hypergram-plans': plans,
+    'x-hypergram-label': options.label,
+    'x-hypergram-input-name': options.inputName,
+    'x-hypergram-output-name': 'out.mp4'
   };
 
   if (options.priority) {
-    headers['x-foldergram-priority'] = options.priority;
+    headers['x-hypergram-priority'] = options.priority;
   }
 
   const response = await fetch(`${agent.baseUrl}/v1/transcode`, {

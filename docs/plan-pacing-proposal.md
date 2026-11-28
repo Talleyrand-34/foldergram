@@ -5,7 +5,7 @@
 The plan is barely being used while the backlog is huge, and the reason is
 not the one it looks like.
 
-At the time of writing, on the production host (CT <id>):
+At the time of writing, on the production host (CT &lt;id&gt;):
 
 | | |
 | --- | --- |
@@ -62,8 +62,8 @@ The number of workers at the same time is decided by the room the plan
 leaves - and the plan leaves a lot:
 
 ```
-foldergram_ai_plan_room_ratio = 94
-foldergram_ai_analysis_concurrency = 3      <- the cap, not the room
+hypergram_ai_plan_room_ratio = 94
+hypergram_ai_analysis_concurrency = 3      <- the cap, not the room
 ```
 
 The room says "up to ninety-four times faster". The cap says three. The
@@ -247,7 +247,7 @@ video at once. The measurements:
 
 ### The database was the real bottleneck - done
 
-The profiling dashboard (`foldergram-profiling`) pointed at the database:
+The profiling dashboard (`hypergram-profiling`) pointed at the database:
 `images` was eating 1.6 seconds of query time per second, and the updates
 the AI pipeline does on every analysis took 710 ms each.
 

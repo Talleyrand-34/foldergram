@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Foldergram (CT <id> foldergram-app, 192.0.2.37) AI telemetry. The app speaks OpenTelemetry only: it pushes to the Collector on the same host (otelcol.service), the Collector re-exports the metrics as Prometheus on :8889 and alloy scrapes that into Mimir. App side: docs/telemetry.md in the foldergram repo. The panels answer: is the queue draining, what does it cost, where does the time go and why does it stop.",
+  "description": "Hypergram (CT <id> hypergram-app, 192.0.2.37) AI telemetry. The app speaks OpenTelemetry only: it pushes to the Collector on the same host (otelcol.service), the Collector re-exports the metrics as Prometheus on :8889 and alloy scrapes that into Mimir. App side: docs/telemetry.md in the hypergram repo. The panels answer: is the queue draining, what does it cost, where does the time go and why does it stop.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -101,7 +101,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max by (provider) (foldergram_ai_plan_remaining_percent{provider=~\"$provider\", window=\"interval\"})",
+          "expr": "max by (provider) (hypergram_ai_plan_remaining_percent{provider=~\"$provider\", window=\"interval\"})",
           "legendFormat": "left",
           "range": false,
           "refId": "A",
@@ -177,7 +177,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max by (provider) (foldergram_ai_plan_remaining_percent{provider=~\"$provider\", window=\"weekly\"})",
+          "expr": "max by (provider) (hypergram_ai_plan_remaining_percent{provider=~\"$provider\", window=\"weekly\"})",
           "legendFormat": "left",
           "range": false,
           "refId": "A",
@@ -250,7 +250,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max by (provider) (foldergram_ai_plan_time_left_hours{provider=~\"$provider\", window=\"interval\"})",
+          "expr": "max by (provider) (hypergram_ai_plan_time_left_hours{provider=~\"$provider\", window=\"interval\"})",
           "legendFormat": "left",
           "range": false,
           "refId": "A",
@@ -323,7 +323,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max by (provider) (foldergram_ai_plan_time_left_hours{provider=~\"$provider\", window=\"weekly\"})",
+          "expr": "max by (provider) (hypergram_ai_plan_time_left_hours{provider=~\"$provider\", window=\"weekly\"})",
           "legendFormat": "left",
           "range": false,
           "refId": "A",
@@ -391,7 +391,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max by (provider) (foldergram_ai_plan_contended{provider=~\"$provider\"})",
+          "expr": "max by (provider) (hypergram_ai_plan_contended{provider=~\"$provider\"})",
           "legendFormat": "shared",
           "range": false,
           "refId": "A",
@@ -456,7 +456,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max by (provider) (foldergram_ai_plan_rolls_over_in_seconds{provider=~\"$provider\", window=\"interval\"}) / 3600",
+          "expr": "max by (provider) (hypergram_ai_plan_rolls_over_in_seconds{provider=~\"$provider\", window=\"interval\"}) / 3600",
           "legendFormat": "hours",
           "range": false,
           "refId": "A",
@@ -529,7 +529,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max by (provider) (foldergram_ai_plan_room_ratio{provider=~\"$provider\"})",
+          "expr": "max by (provider) (hypergram_ai_plan_room_ratio{provider=~\"$provider\"})",
           "legendFormat": "room",
           "range": false,
           "refId": "A",
@@ -602,7 +602,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max(foldergram_ai_analysis_concurrency)",
+          "expr": "max(hypergram_ai_analysis_concurrency)",
           "legendFormat": "at a time",
           "range": false,
           "refId": "A",
@@ -668,7 +668,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max by (provider) (foldergram_ai_plan_drain_rate{provider=~\"$provider\"})",
+          "expr": "max by (provider) (hypergram_ai_plan_drain_rate{provider=~\"$provider\"})",
           "legendFormat": "points/h",
           "range": false,
           "refId": "A",
@@ -765,7 +765,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "foldergram_ai_plan_remaining_percent{provider=~\"$provider\"}",
+          "expr": "hypergram_ai_plan_remaining_percent{provider=~\"$provider\"}",
           "legendFormat": "{{provider}} - {{window}}",
           "range": true,
           "refId": "A"
@@ -861,7 +861,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "foldergram_ai_plan_time_left_hours{provider=~\"$provider\"}",
+          "expr": "hypergram_ai_plan_time_left_hours{provider=~\"$provider\"}",
           "legendFormat": "{{provider}} - {{window}}",
           "range": true,
           "refId": "A"
@@ -957,7 +957,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "foldergram_ai_plan_contended{provider=~\"$provider\"}",
+          "expr": "hypergram_ai_plan_contended{provider=~\"$provider\"}",
           "legendFormat": "{{provider}}",
           "range": true,
           "refId": "A"
@@ -1068,7 +1068,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max(foldergram_ai_queue_depth)",
+          "expr": "max(hypergram_ai_queue_depth)",
           "instant": true,
           "legendFormat": "pending",
           "range": false,
@@ -1137,7 +1137,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "(((max(foldergram_ai_queue_depth) > bool 0)) * on() (((sum(rate(foldergram_ai_analyses_total{status=\"completed\"}[30m])) or vector(0)) == bool 0))) or vector(0)",
+          "expr": "(((max(hypergram_ai_queue_depth) > bool 0)) * on() (((sum(rate(hypergram_ai_analyses_total{status=\"completed\"}[30m])) or vector(0)) == bool 0))) or vector(0)",
           "instant": true,
           "legendFormat": "stalled",
           "range": false,
@@ -1206,7 +1206,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "delta(foldergram_ai_queue_depth[1h])",
+          "expr": "delta(hypergram_ai_queue_depth[1h])",
           "instant": true,
           "legendFormat": "delta",
           "range": false,
@@ -1271,7 +1271,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (status) (increase(foldergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\"}[1h]))",
+          "expr": "sum by (status) (increase(hypergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\"}[1h]))",
           "instant": true,
           "legendFormat": "{{status}}",
           "range": false,
@@ -1343,7 +1343,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\", status=\"failed\"}[1h]))",
+          "expr": "sum(increase(hypergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\", status=\"failed\"}[1h]))",
           "instant": true,
           "legendFormat": "failed",
           "range": false,
@@ -1416,7 +1416,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_ai_errors_total{provider=~\"$provider\"}[15m])) / sum(rate(foldergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\"}[15m]))",
+          "expr": "sum(rate(hypergram_ai_errors_total{provider=~\"$provider\"}[15m])) / sum(rate(hypergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\"}[15m]))",
           "instant": true,
           "legendFormat": "failure rate",
           "range": false,
@@ -1517,7 +1517,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max(foldergram_ai_queue_depth)",
+          "expr": "max(hypergram_ai_queue_depth)",
           "legendFormat": "pending",
           "range": true,
           "refId": "A"
@@ -1617,7 +1617,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (cause) (increase(foldergram_ai_pauses_total[5m]))",
+          "expr": "sum by (cause) (increase(hypergram_ai_pauses_total[5m]))",
           "legendFormat": "{{cause}}",
           "range": true,
           "refId": "A"
@@ -1694,7 +1694,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(foldergram_ai_analysis_duration_milliseconds_sum{provider=~\"$provider\", model=~\"$model\"}) / sum(foldergram_ai_analysis_duration_milliseconds_count{provider=~\"$provider\", model=~\"$model\"})",
+          "expr": "sum(hypergram_ai_analysis_duration_milliseconds_sum{provider=~\"$provider\", model=~\"$model\"}) / sum(hypergram_ai_analysis_duration_milliseconds_count{provider=~\"$provider\", model=~\"$model\"})",
           "instant": true,
           "legendFormat": "mean",
           "range": false,
@@ -1759,7 +1759,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le) (foldergram_ai_analysis_duration_milliseconds_bucket{provider=~\"$provider\", model=~\"$model\"}))",
+          "expr": "histogram_quantile(0.95, sum by (le) (hypergram_ai_analysis_duration_milliseconds_bucket{provider=~\"$provider\", model=~\"$model\"}))",
           "instant": true,
           "legendFormat": "p95",
           "range": false,
@@ -1823,7 +1823,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (status) (increase(foldergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\"}[24h]))",
+          "expr": "sum by (status) (increase(hypergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\"}[24h]))",
           "instant": true,
           "legendFormat": "{{status}}",
           "range": false,
@@ -1887,7 +1887,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(foldergram_ai_analysis_duration_milliseconds_count{provider=~\"$provider\", model=~\"$model\"})",
+          "expr": "sum(hypergram_ai_analysis_duration_milliseconds_count{provider=~\"$provider\", model=~\"$model\"})",
           "instant": true,
           "legendFormat": "samples",
           "range": false,
@@ -1959,7 +1959,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\", status=\"completed\"}[24h])) or vector(0)",
+          "expr": "sum(increase(hypergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\", status=\"completed\"}[24h])) or vector(0)",
           "instant": true,
           "legendFormat": "completed",
           "range": false,
@@ -2028,7 +2028,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "up{job=\"foldergram\"}",
+          "expr": "up{job=\"hypergram\"}",
           "instant": true,
           "legendFormat": "up",
           "range": false,
@@ -2129,7 +2129,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (status) (rate(foldergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
+          "expr": "sum by (status) (rate(hypergram_ai_analyses_total{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
           "legendFormat": "{{status}}",
           "range": true,
           "refId": "A"
@@ -2228,7 +2228,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (status) (rate(foldergram_ai_analysis_duration_milliseconds_sum{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval])) / sum by (status) (rate(foldergram_ai_analysis_duration_milliseconds_count{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
+          "expr": "sum by (status) (rate(hypergram_ai_analysis_duration_milliseconds_sum{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval])) / sum by (status) (rate(hypergram_ai_analysis_duration_milliseconds_count{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
           "legendFormat": "{{status}}",
           "range": true,
           "refId": "A"
@@ -2304,7 +2304,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\", direction=\"input\"}[24h])) or vector(0)",
+          "expr": "sum(increase(hypergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\", direction=\"input\"}[24h])) or vector(0)",
           "instant": true,
           "legendFormat": "input",
           "range": false,
@@ -2368,7 +2368,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\", direction=\"output\"}[24h])) or vector(0)",
+          "expr": "sum(increase(hypergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\", direction=\"output\"}[24h])) or vector(0)",
           "instant": true,
           "legendFormat": "output",
           "range": false,
@@ -2432,7 +2432,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\"}[1h])) or vector(0)",
+          "expr": "sum(increase(hypergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\"}[1h])) or vector(0)",
           "instant": true,
           "legendFormat": "tokens",
           "range": false,
@@ -2496,7 +2496,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "count(count by (provider, model) (foldergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\"})) or vector(0)",
+          "expr": "count(count by (provider, model) (hypergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\"})) or vector(0)",
           "instant": true,
           "legendFormat": "providers",
           "range": false,
@@ -2617,7 +2617,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (direction) (rate(foldergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
+          "expr": "sum by (direction) (rate(hypergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
           "legendFormat": "{{direction}}",
           "range": true,
           "refId": "A"
@@ -2716,7 +2716,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (provider, model) (rate(foldergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
+          "expr": "sum by (provider, model) (rate(hypergram_ai_tokens_total{provider=~\"$provider\", model=~\"$model\"}[$__rate_interval]))",
           "legendFormat": "{{provider}} / {{model}}",
           "range": true,
           "refId": "A"
@@ -2792,7 +2792,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max(foldergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\", stage=\"frames\"})",
+          "expr": "max(hypergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\", stage=\"frames\"})",
           "instant": true,
           "legendFormat": "frames",
           "range": false,
@@ -2856,7 +2856,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max(foldergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\", stage=\"audio\"})",
+          "expr": "max(hypergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\", stage=\"audio\"})",
           "instant": true,
           "legendFormat": "audio",
           "range": false,
@@ -2920,7 +2920,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max(foldergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\", stage=\"transcribe\"})",
+          "expr": "max(hypergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\", stage=\"transcribe\"})",
           "instant": true,
           "legendFormat": "transcribe",
           "range": false,
@@ -2985,7 +2985,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "max(foldergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\", stage=\"llm\"}) or vector(0)",
+          "expr": "max(hypergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\", stage=\"llm\"}) or vector(0)",
           "instant": true,
           "legendFormat": "llm",
           "range": false,
@@ -3106,7 +3106,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, stage) (foldergram_ai_stage_duration_milliseconds_bucket{provider=~\"$provider\"}))",
+          "expr": "histogram_quantile(0.95, sum by (le, stage) (hypergram_ai_stage_duration_milliseconds_bucket{provider=~\"$provider\"}))",
           "legendFormat": "{{stage}}",
           "range": true,
           "refId": "A"
@@ -3205,7 +3205,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (stage) (foldergram_ai_stage_duration_milliseconds_sum{provider=~\"$provider\"}) / sum by (stage) (foldergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\"})",
+          "expr": "sum by (stage) (hypergram_ai_stage_duration_milliseconds_sum{provider=~\"$provider\"}) / sum by (stage) (hypergram_ai_stage_duration_milliseconds_count{provider=~\"$provider\"})",
           "legendFormat": "{{stage}}",
           "range": true,
           "refId": "A"
@@ -3281,7 +3281,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (error_kind) (increase(foldergram_ai_errors_total{provider=~\"$provider\"}[1h]))",
+          "expr": "sum by (error_kind) (increase(hypergram_ai_errors_total{provider=~\"$provider\"}[1h]))",
           "instant": true,
           "legendFormat": "{{error_kind}}",
           "range": false,
@@ -3345,7 +3345,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (error_kind) (increase(foldergram_ai_errors_total{provider=~\"$provider\"}[24h]))",
+          "expr": "sum by (error_kind) (increase(hypergram_ai_errors_total{provider=~\"$provider\"}[24h]))",
           "instant": true,
           "legendFormat": "{{error_kind}}",
           "range": false,
@@ -3418,7 +3418,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_ai_pauses_total{cause=\"upstream_quota\"}[24h]))",
+          "expr": "sum(increase(hypergram_ai_pauses_total{cause=\"upstream_quota\"}[24h]))",
           "instant": true,
           "legendFormat": "quota",
           "range": false,
@@ -3483,7 +3483,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_ai_pauses_total{cause=\"manual\"}[24h])) or vector(0)",
+          "expr": "sum(increase(hypergram_ai_pauses_total{cause=\"manual\"}[24h])) or vector(0)",
           "instant": true,
           "legendFormat": "manual",
           "range": false,
@@ -3555,7 +3555,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_ai_errors_total{provider=~\"$provider\", error_kind=\"upstream_unavailable\"}[24h]))",
+          "expr": "sum(increase(hypergram_ai_errors_total{provider=~\"$provider\", error_kind=\"upstream_unavailable\"}[24h]))",
           "instant": true,
           "legendFormat": "upstream",
           "range": false,
@@ -3570,7 +3570,7 @@
         "type": "prometheus",
         "uid": "PAE45454D0EDB9216"
       },
-      "description": "How many series the foldergram job has in Mimir.",
+      "description": "How many series the hypergram job has in Mimir.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3620,7 +3620,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "count({job=\"foldergram\"})",
+          "expr": "count({job=\"hypergram\"})",
           "instant": true,
           "legendFormat": "series",
           "range": false,
@@ -3720,7 +3720,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (error_kind) (rate(foldergram_ai_errors_total{provider=~\"$provider\"}[$__rate_interval]))",
+          "expr": "sum by (error_kind) (rate(hypergram_ai_errors_total{provider=~\"$provider\"}[$__rate_interval]))",
           "legendFormat": "{{error_kind}}",
           "range": true,
           "refId": "A"
@@ -3819,7 +3819,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum by (cause) (increase(foldergram_ai_pauses_total[24h]))",
+          "expr": "sum by (cause) (increase(hypergram_ai_pauses_total[24h]))",
           "legendFormat": "{{cause}}",
           "range": true,
           "refId": "A"
@@ -3891,7 +3891,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(rate(foldergram_ai_tokens_total{provider=~\"$provider\"}[1h])) / clamp_min(sum(rate(foldergram_ai_analyses_total{provider=~\"$provider\", status=\"completed\"}[1h])), 0.0001)",
+          "expr": "sum(rate(hypergram_ai_tokens_total{provider=~\"$provider\"}[1h])) / clamp_min(sum(rate(hypergram_ai_analyses_total{provider=~\"$provider\", status=\"completed\"}[1h])), 0.0001)",
           "legendFormat": "tokens",
           "range": false,
           "refId": "A",
@@ -3960,7 +3960,7 @@
             "uid": "PAE45454D0EDB9216"
           },
           "editorMode": "code",
-          "expr": "sum(increase(foldergram_ai_pauses_total{cause=\"usage_limit\"}[24h])) or vector(0)",
+          "expr": "sum(increase(hypergram_ai_pauses_total{cause=\"usage_limit\"}[24h])) or vector(0)",
           "legendFormat": "pauses",
           "range": false,
           "refId": "A",
@@ -3975,7 +3975,7 @@
   "refresh": "1m",
   "schemaVersion": 39,
   "tags": [
-    "foldergram",
+    "hypergram",
     "ai",
     "ct-144"
   ],
@@ -3990,13 +3990,13 @@
           "type": "prometheus",
           "uid": "PAE45454D0EDB9216"
         },
-        "definition": "label_values(foldergram_ai_analyses_total, provider)",
+        "definition": "label_values(hypergram_ai_analyses_total, provider)",
         "includeAll": true,
         "multi": true,
         "name": "provider",
         "options": [],
         "query": {
-          "query": "label_values(foldergram_ai_analyses_total, provider)",
+          "query": "label_values(hypergram_ai_analyses_total, provider)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 2,
@@ -4012,13 +4012,13 @@
           "type": "prometheus",
           "uid": "PAE45454D0EDB9216"
         },
-        "definition": "label_values(foldergram_ai_analyses_total, model)",
+        "definition": "label_values(hypergram_ai_analyses_total, model)",
         "includeAll": true,
         "multi": true,
         "name": "model",
         "options": [],
         "query": {
-          "query": "label_values(foldergram_ai_analyses_total, model)",
+          "query": "label_values(hypergram_ai_analyses_total, model)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 2,
@@ -4032,7 +4032,7 @@
     "to": "now"
   },
   "timezone": "browser",
-  "title": "Foldergram - AI",
-  "uid": "foldergram-ai",
+  "title": "Hypergram - AI",
+  "uid": "hypergram-ai",
   "version": 8
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Adds the panels that the plan's numbers make meaningful to the existing
-rows of the Foldergram AI dashboard.
+rows of the Hypergram AI dashboard.
 
 Two of them:
 
@@ -17,7 +17,7 @@ import json
 import os
 import sys
 
-PATH = sys.argv[1] if len(sys.argv) > 1 else "deploy/grafana/foldergram-ai.json"
+PATH = sys.argv[1] if len(sys.argv) > 1 else "deploy/grafana/hypergram-ai.json"
 
 # The data source of this Grafana. Another Grafana gives its Prometheus
 # another UID, and then every panel answers "datasource not found", which
@@ -107,8 +107,8 @@ def main():
         # Solo los análisis completados: uno que falló no gastó tokens,
         # y contarlo como si hubiera gastado abarata el análisis.
         expr = (
-            'sum(rate(foldergram_ai_tokens_total{provider=~"$provider"}[1h]))'
-            ' / clamp_min(sum(rate(foldergram_ai_analyses_total'
+            'sum(rate(hypergram_ai_tokens_total{provider=~"$provider"}[1h]))'
+            ' / clamp_min(sum(rate(hypergram_ai_analyses_total'
             '{provider=~"$provider", status="completed"}[1h])), 0.0001)'
         )
 
@@ -161,7 +161,7 @@ def main():
         panel = stat(
             free_id(310),
             PLAN_PAUSES_PANEL,
-            'sum(increase(foldergram_ai_pauses_total{cause="usage_limit"}[24h])) or vector(0)',
+            'sum(increase(hypergram_ai_pauses_total{cause="usage_limit"}[24h])) or vector(0)',
             "pauses",
             {"h": 4, "w": 4, "x": x, "y": stat_y},
             steps=[

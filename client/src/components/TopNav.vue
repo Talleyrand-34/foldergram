@@ -9,7 +9,7 @@
           :href="href"
           class="mobile-nav__item mobile-nav__brand"
           :class="isActive ? mobileNavActiveClass : ''"
-          :aria-label="t('nav.foldergramHome')"
+          :aria-label="t('nav.hypergramHome')"
           @click="handleNavNavigate($event, navigate)"
         >
           <BrandMark />

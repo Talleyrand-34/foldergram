@@ -162,4 +162,4 @@ CREATE INDEX IF NOT EXISTS idx_collection_items_created ON collection_items(coll
 
 -- migrate:down
 
--- Forward-only. Foldergram does not automatically roll back local user data migrations.
+-- Forward-only. Hypergram does not automatically roll back local user data migrations.

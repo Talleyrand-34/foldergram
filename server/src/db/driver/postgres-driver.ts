@@ -194,14 +194,14 @@ interface PoolRegistry {
   pools: Map<string, pg.Pool>;
 }
 
-const globalScope = globalThis as typeof globalThis & { __foldergramPgPools?: PoolRegistry };
+const globalScope = globalThis as typeof globalThis & { __hypergramPgPools?: PoolRegistry };
 
 function getPoolRegistry(): PoolRegistry {
-  if (!globalScope.__foldergramPgPools) {
-    globalScope.__foldergramPgPools = { pools: new Map() };
+  if (!globalScope.__hypergramPgPools) {
+    globalScope.__hypergramPgPools = { pools: new Map() };
   }
 
-  return globalScope.__foldergramPgPools;
+  return globalScope.__hypergramPgPools;
 }
 
 /**

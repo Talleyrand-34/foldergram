@@ -1,5 +1,5 @@
 /**
- * Hands newly downloaded media to Foldergram's scanner.
+ * Hands newly downloaded media to Hypergram's scanner.
  *
  * The watcher only runs in development (`server/src/services/watcher-service.ts:26`),
  * so in production nothing would ever notice the new files. The plugin calls

@@ -63,7 +63,7 @@ interface CollectionsState {
   currentOrder: 'asc' | 'desc';
 }
 
-const LOCAL_COLLECTIONS_STORAGE_KEY = 'foldergram-local-collections-v1';
+const LOCAL_COLLECTIONS_STORAGE_KEY = 'hypergram-local-collections-v1';
 const DEFAULT_COLLECTION_SLUG = 'saved';
 const DEFAULT_COLLECTION_NAME = 'Saved';
 

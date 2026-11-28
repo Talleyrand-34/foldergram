@@ -45,7 +45,7 @@ export interface DatabaseHarnessOptions {
 export async function createDatabaseHarness(options: DatabaseHarnessOptions = {}): Promise<DatabaseHarness> {
   const dialect = options.dialect ?? 'sqlite';
   const tempDataRoot = await createTempDataRoot({
-    prefix: options.tempRootPrefix ?? `foldergram-${dialect}-`
+    prefix: options.tempRootPrefix ?? `hypergram-${dialect}-`
   });
 
   stubDataRootEnv(tempDataRoot, (name, value) => vi.stubEnv(name, value));

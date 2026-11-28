@@ -356,13 +356,13 @@ One-time, per server.
 ```bash
 # the archive — byte-identical to the nas-host original (md5 verified)
 scp -i ~/.ssh/<ssh-key> nas-host:/mnt/<archive>/reels/archive.insta.txt \
-  <user>@192.0.2.37:/opt/foldergram-data/gallery/.instagram-sync/archive.sqlite
+  <user>@192.0.2.37:/opt/hypergram-data/gallery/.instagram-sync/archive.sqlite
 
 # the cookie — a live session, mode 0600
 scp -i ~/.ssh/<ssh-key> nas-host:/mnt/<archive>/reels/cookies.firefox-private.txt \
-  <user>@192.0.2.37:/opt/foldergram-data/gallery/.instagram-sync/cookies.txt
+  <user>@192.0.2.37:/opt/hypergram-data/gallery/.instagram-sync/cookies.txt
 ssh -i ~/.ssh/<ssh-key> <user>@192.0.2.37 \
-  "chmod 600 /opt/foldergram-data/gallery/.instagram-sync/cookies.txt"
+  "chmod 600 /opt/hypergram-data/gallery/.instagram-sync/cookies.txt"
 ```
 
 gallery-dl itself is installed by the Web UI's **Update gallery-dl** button (the
@@ -411,8 +411,8 @@ Two changes, both in `CLAUDE.md`:
 
 ```bash
 rsync -az --delete -e "ssh -i ~/.ssh/<ssh-key>" \
-  plugins/instagram-sync/dist/ <user>@192.0.2.37:/opt/foldergram/plugins/instagram-sync/dist/
-ssh -i ~/.ssh/<ssh-key> <user>@192.0.2.37 "systemctl restart foldergram"
+  plugins/instagram-sync/dist/ <user>@192.0.2.37:/opt/hypergram/plugins/instagram-sync/dist/
+ssh -i ~/.ssh/<ssh-key> <user>@192.0.2.37 "systemctl restart hypergram"
 ```
 
 ---

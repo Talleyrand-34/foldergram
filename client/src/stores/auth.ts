@@ -84,7 +84,7 @@ async function clearAppCaches(): Promise<void> {
   }
 
   const cacheKeys = await window.caches.keys();
-  await Promise.all(cacheKeys.filter((key) => key.startsWith('foldergram-')).map((key) => window.caches.delete(key)));
+  await Promise.all(cacheKeys.filter((key) => key.startsWith('hypergram-')).map((key) => window.caches.delete(key)));
 }
 
 export const useAuthStore = defineStore('auth', {

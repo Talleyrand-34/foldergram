@@ -1,5 +1,5 @@
 {
-  "name": "foldergram",
+  "name": "hypergram",
   "private": true,
   "version": "1.2.2",
   "license": "AGPL-3.0-only",
@@ -26,7 +26,10 @@
     "rescan": "node scripts/run-workspace-script.mjs server rescan",
     "test": "node scripts/run-workspace-script.mjs server test && node scripts/run-workspace-script.mjs client test",
     "test:server": "node scripts/run-workspace-script.mjs server test",
-    "test:client": "node scripts/run-workspace-script.mjs client test"
+    "test:client": "node scripts/run-workspace-script.mjs client test",
+    "bench:app": "node scripts/bench-app-db.mjs",
+    "bench:compare": "node scripts/bench-compare.mjs",
+    "bench:db": "node scripts/bench-db.mjs"
   },
   "devDependencies": {
     "bun-types": "^1.4.2",

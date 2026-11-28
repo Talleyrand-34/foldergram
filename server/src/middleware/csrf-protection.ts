@@ -6,7 +6,7 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 const CONFIGURED_TRUSTED_ORIGINS = new Set(appConfig.csrfTrustedOrigins);
 
-export const CSRF_INTENT_HEADER = 'x-foldergram-intent';
+export const CSRF_INTENT_HEADER = 'x-hypergram-intent';
 export const CSRF_INTENT_VALUE = '1';
 
 function normalizeHostname(hostname: string): string {

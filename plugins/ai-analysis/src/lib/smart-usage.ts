@@ -5,7 +5,7 @@
  * That is the right answer when the provider's plan belongs to nobody else.
  *
  * The smart mode answers a different question: *is the plan shared right now?*
- * A plan is often shared — a person's editor assistant and foldergram's bulk
+ * A plan is often shared — a person's editor assistant and hypergram's bulk
  * analysis draw on the same MiniMax Token Plan — and the plan reports what
  * **everybody** used. So the queue can tell whether it is alone in the pool:
  *

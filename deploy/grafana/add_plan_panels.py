@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Rebuilds the row of the plan in the Foldergram AI dashboard.
+Rebuilds the row of the plan in the Hypergram AI dashboard.
 
 The row answers "what is the limit, and how hard is the queue working
 against it": what is left of each window, how long it lasts, whether
@@ -15,7 +15,7 @@ import json
 import os
 import sys
 
-PATH = sys.argv[1] if len(sys.argv) > 1 else "deploy/grafana/foldergram-ai.json"
+PATH = sys.argv[1] if len(sys.argv) > 1 else "deploy/grafana/hypergram-ai.json"
 
 # The data source of this Grafana. Another Grafana gives its Prometheus
 # another UID, and then every panel answers "datasource not found", which
@@ -172,13 +172,13 @@ def text(pid, title, content, x, y, w=24, h=4):
 
 def build():
     """The panels of the row, from scratch."""
-    plan = "foldergram_ai_plan_remaining_percent"
-    time_left = "foldergram_ai_plan_time_left_hours"
-    contended = 'foldergram_ai_plan_contended{provider=~"$provider"}'
-    rolls_over = "foldergram_ai_plan_rolls_over_in_seconds"
-    room = 'foldergram_ai_plan_room_ratio{provider=~"$provider"}'
-    drain = 'foldergram_ai_plan_drain_rate{provider=~"$provider"}'
-    concurrency = "foldergram_ai_analysis_concurrency"
+    plan = "hypergram_ai_plan_remaining_percent"
+    time_left = "hypergram_ai_plan_time_left_hours"
+    contended = 'hypergram_ai_plan_contended{provider=~"$provider"}'
+    rolls_over = "hypergram_ai_plan_rolls_over_in_seconds"
+    room = 'hypergram_ai_plan_room_ratio{provider=~"$provider"}'
+    drain = 'hypergram_ai_plan_drain_rate{provider=~"$provider"}'
+    concurrency = "hypergram_ai_analysis_concurrency"
 
     def match(metric, window):
         """One label matcher block: two of them in a row is not PromQL."""

@@ -260,7 +260,7 @@
         {{ t('home.sidebar.openSourceText') }}
         <a
           class="text-muted transition-colors duration-180 hover:text-text"
-          href="https://github.com/foldergram/foldergram"
+          href="https://github.com/Talleyrand-34/hypergram"
           target="_blank"
           rel="noreferrer"
         >

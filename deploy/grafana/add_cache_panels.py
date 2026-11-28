@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Adds the row that shows the cache to the Foldergram profiling dashboard.
+Adds the row that shows the cache to the Hypergram profiling dashboard.
 
 The cache is what keeps the database from answering the same question over
 and over: the summary of the AI queue, the backlog, the languages that are
@@ -201,9 +201,9 @@ def main():
     panels.append(row(free_id(200), ROW_TITLE, {"h": ROW_HEIGHT, "w": 24, "x": 0, "y": row_y}))
 
     hit_rate = (
-        "sum(rate(foldergram_cache_hit_total[15m]))"
-        " / clamp_min(sum(rate(foldergram_cache_hit_total[15m]))"
-        " + sum(rate(foldergram_cache_miss_total[15m])), 0.0001)"
+        "sum(rate(hypergram_cache_hit_total[15m]))"
+        " / clamp_min(sum(rate(hypergram_cache_hit_total[15m]))"
+        " + sum(rate(hypergram_cache_miss_total[15m])), 0.0001)"
     )
 
     panels.append(
@@ -233,7 +233,7 @@ def main():
         stat(
             free_id(211),
             BACKEND_PANEL,
-            'sum(foldergram_cache_backend{backend="valkey"})',
+            'sum(hypergram_cache_backend{backend="valkey"})',
             "valkey",
             {"h": PANEL_HEIGHT, "w": 4, "x": 4, "y": panel_y},
             steps=[
@@ -254,7 +254,7 @@ def main():
         stat(
             free_id(212),
             READS_PANEL,
-            "sum(rate(foldergram_cache_hit_total[5m])) + sum(rate(foldergram_cache_miss_total[5m]))",
+            "sum(rate(hypergram_cache_hit_total[5m])) + sum(rate(hypergram_cache_miss_total[5m]))",
             "reads",
             {"h": PANEL_HEIGHT, "w": 4, "x": 8, "y": panel_y},
             decimals=2,
@@ -266,7 +266,7 @@ def main():
         stat(
             free_id(213),
             MISSES_PANEL,
-            "sum(rate(foldergram_cache_miss_total[5m]))",
+            "sum(rate(hypergram_cache_miss_total[5m]))",
             "misses",
             {"h": PANEL_HEIGHT, "w": 4, "x": 12, "y": panel_y},
             steps=[
@@ -285,7 +285,7 @@ def main():
         stat(
             free_id(214),
             WRITES_PANEL,
-            "sum(rate(foldergram_cache_write_total[5m]))",
+            "sum(rate(hypergram_cache_write_total[5m]))",
             "writes",
             {"h": PANEL_HEIGHT, "w": 4, "x": 16, "y": panel_y},
             decimals=2,
@@ -297,7 +297,7 @@ def main():
         stat(
             free_id(215),
             ERRORS_PANEL,
-            "sum(increase(foldergram_cache_error_total[1h])) or vector(0)",
+            "sum(increase(hypergram_cache_error_total[1h])) or vector(0)",
             "errors",
             {"h": PANEL_HEIGHT, "w": 4, "x": 20, "y": panel_y},
             steps=[
@@ -319,9 +319,9 @@ def main():
             free_id(216),
             "The cache over time",
             [
-                ("sum(rate(foldergram_cache_hit_total[5m]))", "answered"),
-                ("sum(rate(foldergram_cache_miss_total[5m]))", "asked the database"),
-                ("sum(rate(foldergram_cache_write_total[5m]))", "kept"),
+                ("sum(rate(hypergram_cache_hit_total[5m]))", "answered"),
+                ("sum(rate(hypergram_cache_miss_total[5m]))", "asked the database"),
+                ("sum(rate(hypergram_cache_write_total[5m]))", "kept"),
             ],
             {"h": 8, "w": 12, "x": 0, "y": panel_y + PANEL_HEIGHT},
             unit="ops",
@@ -336,7 +336,7 @@ def main():
         timeseries(
             free_id(217),
             "Which backend answers",
-            [("sum by (backend) (foldergram_cache_backend)", "{{backend}}")],
+            [("sum by (backend) (hypergram_cache_backend)", "{{backend}}")],
             {"h": 8, "w": 12, "x": 12, "y": panel_y + PANEL_HEIGHT},
             description=(
                 "The backend that answers. It falls back to the process when "

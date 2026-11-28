@@ -1,0 +1,68 @@
+Hypergram
+Copyright (C) 2026 the Hypergram contributors
+
+This product is a fork of Foldergram.
+
+Foldergram
+Copyright (C) 2026 Sajjad Ali
+https://github.com/foldergram/foldergram
+
+--------------------------------------------------------------------------
+
+Hypergram is a modified version of Foldergram, a local-first photo and video
+gallery for folders. It is licensed under the GNU Affero General Public
+License, version 3 (AGPL-3.0), the same license as the upstream project.
+
+Under section 5(d) of the AGPL-3.0, this modified version carries a
+prominent notice stating that it has been modified from the original, and
+that it remains under the same license. This file, the README, and the
+commit history of this repository are that notice.
+
+What was changed relative to upstream Foldergram:
+
+  * The product was renamed to Hypergram throughout the code, the UI, the
+    documentation, the telemetry namespaces, the container image and the
+    deployment paths.
+
+  * PostgreSQL was made the default and the supported production database.
+    The SQLite backend is retained for local development and for the test
+    suite.
+
+  * The AI analysis plugin was added as a first-class feature: a background
+    pipeline that analyses indexed videos (vision frames, audio transcription)
+    and stores summaries, domains, tags, transcripts, language and sentiment
+    on the media row.
+
+  * The Instagram sync plugin was added as a first-class feature: a scheduled
+    sync that mirrors a saved-posts feed and saved collections into the
+    library.
+
+  * Deployment, observability and documentation were adjusted for the new
+    identity, including the Grafana dashboards, the systemd units and the
+    OpenTelemetry metric and span names.
+
+No upstream copyright notice has been removed. The original license text is
+retained verbatim in LICENSE.
+
+--------------------------------------------------------------------------
+
+Foldergram is the work of Sajjad Ali and contributors, and is distributed
+under the GNU Affero General Public License, version 3. Hypergram is
+distributed under the same terms. The full license text is in LICENSE.
+
+The upstream project, its issue tracker and its contribution policy live at
+https://github.com/foldergram/foldergram. Issues that are specific to
+Hypergram should be raised in this repository instead.
+
+--------------------------------------------------------------------------
+
+This repository includes third-party work, distributed under their own
+licenses:
+
+  * Panako (AGPL-3.0), by Joren Six — used by the transcoder/analysis
+    tooling described in the documentation.
+  * gallery-dl, vendored by the Instagram sync plugin — see the plugin's
+    own notices for its license.
+
+All npm dependencies keep their own licenses; run `pnpm licenses list` in
+the workspace to enumerate them.

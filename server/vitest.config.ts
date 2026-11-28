@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * Vitest configuration for the Foldergram server package.
+ * Vitest configuration for the Hypergram server package.
  *
  * The server suite is filesystem- and database-heavy: most files create a
  * throw-away data root, run dbmate migrations against it and then tear it

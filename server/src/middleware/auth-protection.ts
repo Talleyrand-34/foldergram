@@ -3,7 +3,7 @@ import type express from 'express';
 import { authService, type AuthCapabilities } from '../services/auth-service.js';
 
 export const AUTH_REQUIRED_MESSAGE = 'Authentication required.';
-export const AUTH_REQUIRED_HEADER = 'x-foldergram-auth-required';
+export const AUTH_REQUIRED_HEADER = 'x-hypergram-auth-required';
 export const AUTH_FORBIDDEN_MESSAGE = 'You do not have permission to perform this action.';
 
 function isPublicApiRoute(request: express.Request): boolean {

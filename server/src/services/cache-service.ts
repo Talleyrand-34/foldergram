@@ -150,7 +150,7 @@ export class CacheService {
     if (options.valkeyUrl) {
       const clientOptions: ValkeyOptions = {
         url: options.valkeyUrl,
-        keyPrefix: options.keyPrefix ?? 'foldergram:'
+        keyPrefix: options.keyPrefix ?? 'hypergram:'
       };
       this.valkey = new ValkeyBackend(new ValkeyClient(clientOptions));
     }

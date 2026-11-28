@@ -1,20 +1,20 @@
 ---
 title: Deployment
-description: Production deployment guide for Foldergram — Docker Compose, bare-metal with systemd, PostgreSQL, reverse proxy, upgrades, and backups.
+description: Production deployment guide for Hypergram — Docker Compose, bare-metal with systemd, PostgreSQL, reverse proxy, upgrades, and backups.
 ---
 
 # Deployment
 
-This guide covers running Foldergram in a stable production environment. For first-time setup, see [Installation](./installation.md). For all environment variables, see [Configuration](./configuration.md).
+This guide covers running Hypergram in a stable production environment. For first-time setup, see [Installation](./installation.md). For all environment variables, see [Configuration](./configuration.md).
 
 ## Choosing a deployment model
 
 | Model | Best for |
 | --- | --- |
-| Docker Compose (SQLite) | Single-node installs, NAS, home servers, quick setup |
-| Docker Compose (PostgreSQL) | Single-node with a managed database sidecar |
+| Docker Compose (PostgreSQL) | Single-node installs, NAS, home servers, quick setup — the shipped default |
 | Bare-metal + systemd | Direct Node.js on Linux with full control |
 | Bare-metal + PostgreSQL | Large libraries, multi-process setups, operational preference |
+| Docker Compose (SQLite) | Throwaway installs only — development and the test suite |
 
 All models run the same Node.js app. The difference is in how the process is managed, where the database lives, and whether a reverse proxy sits in front.
 
@@ -22,34 +22,37 @@ All models run the same Node.js app. The difference is in how the process is man
 
 ## Docker Compose (recommended for most users)
 
-### Default setup (SQLite)
+### Default setup (PostgreSQL)
 
-The shipped [`docker-compose.yml`](https://github.com/foldergram/foldergram/blob/main/docker-compose.yml) uses the GHCR pre-built image and an SQLite database mounted from `./data/db`.
+The shipped [`docker-compose.yml`](https://github.com/Talleyrand-34/hypergram/blob/main/docker-compose.yml) uses the GHCR pre-built image and starts a `postgres:16` container alongside it, wired up through `DATABASE_URL`.
 
 ```bash
-mkdir foldergram && cd foldergram
-wget -O docker-compose.yml https://raw.githubusercontent.com/foldergram/foldergram/main/docker-compose.yml
+mkdir hypergram && cd hypergram
+wget -O docker-compose.yml https://raw.githubusercontent.com/Talleyrand-34/hypergram/main/docker-compose.yml
 mkdir -p data/gallery
 docker compose up -d
 ```
 
 Open `http://localhost:4141`. Migrations run automatically on every startup before the app accepts requests.
 
-### PostgreSQL sidecar
+### The PostgreSQL sidecar
 
-The repo ships [`docker-compose.postgres.yml`](https://github.com/foldergram/foldergram/blob/main/docker-compose.postgres.yml) as a ready-made PostgreSQL Compose file.
+The Compose file above is already the PostgreSQL setup. To run only the database
+container, without the app:
 
 ```bash
-docker compose -f docker-compose.postgres.yml up -d
+docker compose up -d postgres
 ```
 
-This starts a `postgres:16` container alongside Foldergram and wires the `DATABASE_URL` automatically. Data is persisted in a named Docker volume (`foldergram_pgdata`).
+The `postgres:16` service waits for its healthcheck before Hypergram starts, and
+`DATABASE_URL` is wired automatically. Data is persisted in a named Docker volume
+(`hypergram_pgdata`).
 
 To use it with your own PostgreSQL instance instead, add these variables to the Compose `environment:` block:
 
 ```yaml
 DB_DRIVER: postgres
-DATABASE_URL: postgresql://user:password@your-host:5432/foldergram?sslmode=disable
+DATABASE_URL: postgresql://user:password@your-host:5432/hypergram?sslmode=disable
 ```
 
 ### Keeping the container up to date
@@ -84,8 +87,8 @@ Use this when you want a Node.js process running directly on Linux without Docke
 ### 1. Build the app
 
 ```bash
-git clone https://github.com/foldergram/foldergram.git /opt/foldergram
-cd /opt/foldergram
+git clone https://github.com/Talleyrand-34/hypergram.git /opt/hypergram
+cd /opt/hypergram
 pnpm install
 pnpm build
 ```
@@ -94,18 +97,18 @@ pnpm build
 
 ### 2. Create a systemd unit
 
-Create `/etc/systemd/system/foldergram.service`:
+Create `/etc/systemd/system/hypergram.service`:
 
 ```ini
 [Unit]
-Description=Foldergram Photo Gallery
+Description=Hypergram Photo Gallery
 After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/foldergram/server
+WorkingDirectory=/opt/hypergram/server
 Environment=NODE_ENV=production
-Environment=DATA_ROOT=/opt/foldergram-data
+Environment=DATA_ROOT=/opt/hypergram-data
 ExecStart=/bin/sh -c 'node dist/scripts/migrate.js && exec node dist/index.js'
 Restart=unless-stopped
 RestartSec=5
@@ -118,23 +121,23 @@ If your gallery, thumbnails, or previews directories are in non-default location
 
 ```ini
 Environment=GALLERY_ROOT=/mnt/nas/photos
-Environment=THUMBNAILS_DIR=/opt/foldergram-data/thumbnails
-Environment=PREVIEWS_DIR=/opt/foldergram-data/previews
+Environment=THUMBNAILS_DIR=/opt/hypergram-data/thumbnails
+Environment=PREVIEWS_DIR=/opt/hypergram-data/previews
 ```
 
 ### 3. Enable and start
 
 ```bash
 systemctl daemon-reload
-systemctl enable foldergram
-systemctl start foldergram
-systemctl status foldergram
+systemctl enable hypergram
+systemctl start hypergram
+systemctl status hypergram
 ```
 
 Logs:
 
 ```bash
-journalctl -u foldergram -f
+journalctl -u hypergram -f
 ```
 
 ### 4. With PostgreSQL
@@ -143,7 +146,7 @@ Add the database variables to the unit:
 
 ```ini
 Environment=DB_DRIVER=postgres
-Environment=DATABASE_URL=postgresql://foldergram:password@localhost:5432/foldergram?sslmode=disable
+Environment=DATABASE_URL=postgresql://hypergram:password@localhost:5432/hypergram?sslmode=disable
 After=network.target postgresql.service
 ```
 
@@ -156,11 +159,11 @@ The `ExecStart` line already runs migrations before starting the server, so no m
 ### Creating the database
 
 ```sql
-CREATE USER foldergram WITH PASSWORD 'your-password';
-CREATE DATABASE foldergram OWNER foldergram;
+CREATE USER hypergram WITH PASSWORD 'your-password';
+CREATE DATABASE hypergram OWNER hypergram;
 ```
 
-Point `DATABASE_URL` at it and set `DB_DRIVER=postgres`. Foldergram runs all migrations automatically on first startup.
+Point `DATABASE_URL` at it and set `DB_DRIVER=postgres`. Hypergram runs all migrations automatically on first startup.
 
 ### Connection string format
 
@@ -170,13 +173,14 @@ postgresql://user:password@host:5432/dbname?sslmode=disable
 
 For TLS connections to a managed database, use `sslmode=require` or `sslmode=verify-full` depending on your provider.
 
-### When to use PostgreSQL over SQLite
+### When PostgreSQL matters
 
 - Library over ~50k media items where SQLite write contention becomes noticeable during long scans
 - You already operate PostgreSQL and prefer to keep data in your existing database infrastructure
 - You want standard PostgreSQL backup tooling (`pg_dump`, streaming replication)
 
-For typical home or small-team use, SQLite is simpler and equally capable.
+For typical home or small-team use, PostgreSQL is still the right default: it is the engine
+the app is tuned for, and the Compose file makes it a one-command setup.
 
 ### Give PostgreSQL room to cache
 
@@ -202,7 +206,7 @@ of 14.
 
 ## Reverse proxy
 
-Foldergram does not handle TLS or virtual hosting itself. Put a reverse proxy in front for HTTPS, custom domains, or port 80/443.
+Hypergram does not handle TLS or virtual hosting itself. Put a reverse proxy in front for HTTPS, custom domains, or port 80/443.
 
 ### Nginx
 
@@ -294,11 +298,11 @@ Migrations apply automatically on the next startup.
 ### Bare-metal
 
 ```bash
-cd /opt/foldergram
+cd /opt/hypergram
 git pull
 pnpm install
 pnpm build
-systemctl restart foldergram
+systemctl restart hypergram
 ```
 
 The systemd `ExecStart` runs `node dist/scripts/migrate.js` before the server starts, so migrations apply on every restart automatically.
@@ -310,11 +314,11 @@ If you deploy client and server separately (e.g. rsync the built assets to a rem
 pnpm build
 
 # Push client (no restart needed — static files)
-rsync -az --delete client/dist/ user@host:/opt/foldergram/client/dist/
+rsync -az --delete client/dist/ user@host:/opt/hypergram/client/dist/
 
 # Push server and restart
-rsync -az --delete server/dist/ user@host:/opt/foldergram/server/dist/
-ssh user@host "systemctl restart foldergram"
+rsync -az --delete server/dist/ user@host:/opt/hypergram/server/dist/
+ssh user@host "systemctl restart hypergram"
 ```
 
 ---
@@ -342,28 +346,28 @@ sqlite3 /data/db/gallery.sqlite ".backup /backups/gallery-$(date +%Y%m%d).sqlite
 Or simply copy the file while the app is stopped:
 
 ```bash
-systemctl stop foldergram
+systemctl stop hypergram
 cp /data/db/gallery.sqlite /backups/gallery-$(date +%Y%m%d).sqlite
-systemctl start foldergram
+systemctl start hypergram
 ```
 
 ### PostgreSQL backup
 
 ```bash
-pg_dump -U foldergram foldergram | gzip > /backups/foldergram-$(date +%Y%m%d).sql.gz
+pg_dump -U hypergram hypergram | gzip > /backups/hypergram-$(date +%Y%m%d).sql.gz
 ```
 
 Restore:
 
 ```bash
-gunzip -c /backups/foldergram-20260101.sql.gz | psql -U foldergram foldergram
+gunzip -c /backups/hypergram-20260101.sql.gz | psql -U hypergram hypergram
 ```
 
 ### Docker volume backup
 
 ```bash
 docker run --rm \
-  -v foldergram_pgdata:/data \
+  -v hypergram_pgdata:/data \
   -v /backups:/backups \
   alpine tar czf /backups/pgdata-$(date +%Y%m%d).tar.gz -C /data .
 ```

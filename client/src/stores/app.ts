@@ -45,13 +45,13 @@ interface AppState {
   statsPollInFlight: boolean;
 }
 
-const THEME_STORAGE_KEY = 'foldergram-theme';
-const LOCALE_STORAGE_KEY = 'foldergram-locale';
-const VIDEO_MUTED_STORAGE_KEY = 'foldergram-video-muted';
-const LAST_OPENED_FOLDER_STORAGE_KEY = 'foldergram-last-opened-folder';
-const RECENT_OPENED_FOLDERS_STORAGE_KEY = 'foldergram-recent-opened-folders';
-const EXPLORE_SORT_STORAGE_KEY = 'foldergram-explore-sort';
-const COLLECTIONS_SORT_STORAGE_KEY = 'foldergram-collections-sort';
+const THEME_STORAGE_KEY = 'hypergram-theme';
+const LOCALE_STORAGE_KEY = 'hypergram-locale';
+const VIDEO_MUTED_STORAGE_KEY = 'hypergram-video-muted';
+const LAST_OPENED_FOLDER_STORAGE_KEY = 'hypergram-last-opened-folder';
+const RECENT_OPENED_FOLDERS_STORAGE_KEY = 'hypergram-recent-opened-folders';
+const EXPLORE_SORT_STORAGE_KEY = 'hypergram-explore-sort';
+const COLLECTIONS_SORT_STORAGE_KEY = 'hypergram-collections-sort';
 const RECENT_OPENED_FOLDERS_LIMIT = 24;
 const SCAN_PROGRESS_POLL_INTERVAL_MS = 1000;
 

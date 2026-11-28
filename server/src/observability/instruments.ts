@@ -12,7 +12,7 @@
 
 import { metrics, type Meter } from '@opentelemetry/api';
 
-const SCOPE_NAME = 'foldergram';
+const SCOPE_NAME = 'hypergram';
 
 interface InstrumentCache {
   readonly provider: unknown;

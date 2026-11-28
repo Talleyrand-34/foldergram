@@ -144,7 +144,7 @@ describe('collections store', () => {
     expect(collectionsStore.items.find((collection) => collection.slug === 'saved')?.itemCount).toBe(0);
     expect(collectionsStore.items.find((collection) => collection.slug === 'travel')?.itemCount).toBe(0);
 
-    const storedValue = window.localStorage.getItem('foldergram-local-collections-v1');
+    const storedValue = window.localStorage.getItem('hypergram-local-collections-v1');
     expect(storedValue).toContain('"slug":"travel"');
     expect(storedValue).not.toContain('"id":43');
   });
@@ -167,7 +167,7 @@ describe('collections store', () => {
   it('repairs custom-only local storage data into the Saved collection on initialize', async () => {
     const item = createFeedItem(55);
     window.localStorage.setItem(
-      'foldergram-local-collections-v1',
+      'hypergram-local-collections-v1',
       JSON.stringify({
         collections: [
           {
