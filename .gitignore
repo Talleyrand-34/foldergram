@@ -27,3 +27,10 @@ previews/*
 .mocks/
 pr-m.md
 CLAUDE.md
+
+# Local research notes for an unrelated project. Not part of the app, and it
+# carries third-party media that cannot be redistributed.
+song-recognition/
+
+# Scratch scripts and captured runs of the AI analysis experiments
+plugins/ai-analysis/.scratch/
