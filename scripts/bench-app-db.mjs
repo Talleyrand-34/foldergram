@@ -30,6 +30,14 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const nodeRequire = createRequire(import.meta.url);
+// `pg` lives in the server workspace. It is resolved from here and not from the
+// application under test, because the application under test may not have it:
+// upstream Foldergram has no PostgreSQL support at all.
+const pg = createRequire(path.join(REPO_ROOT, 'server', 'package.json'))('pg');
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -98,7 +106,11 @@ function serverEnv() {
     LOG_VERBOSE: '0',
     PUBLIC_DEMO_MODE: '0',
     CACHE_KEY_PREFIX: `bench-${LABEL}-${DB}:`,
-    OTEL_ENABLED: '0'
+    OTEL_ENABLED: '0',
+    // The plugins are not part of this measurement. Hypergram ships two of
+    // them and upstream Foldergram ships none, so leaving them on would
+    // measure the plugin host, not the database.
+    PLUGINS_ENABLED: '0'
   };
   if (DB === 'postgres') {
     env.DATABASE_URL = DATABASE_URL;
@@ -173,6 +185,99 @@ async function libraryStatus() {
 }
 
 // ---------------------------------------------------------------------------
+// which engine did the server actually use?
+// ---------------------------------------------------------------------------
+/**
+ * A benchmark that labels an arm with an engine the application ignored is
+ * worse than no benchmark: the two columns look like an engine comparison and
+ * are really the same configuration measured twice.
+ *
+ * Upstream Foldergram at 890f521 is SQLite-only — it has no `pg` dependency
+ * and never reads `DB_DRIVER` — so asking it for PostgreSQL silently gives
+ * back SQLite. This checks the database the server really wrote to, so that
+ * an arm can never be mislabelled again.
+ */
+
+/** How many rows are in `images` and `folders` of a SQLite data root. */
+function sqliteRowCounts() {
+  const dbPath = path.join(dataRoot, 'db', 'gallery.sqlite');
+  if (!fs.existsSync(dbPath)) return null;
+  const { DatabaseSync } = nodeRequire('node:sqlite');
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all()
+      .map((r) => r.name);
+    if (!tables.includes('images')) return { tables, images: null };
+    return {
+      tables,
+      images: Number(db.prepare('SELECT count(*) AS n FROM images').get().n),
+      folders: Number(db.prepare('SELECT count(*) AS n FROM folders').get().n)
+    };
+  } finally {
+    db.close();
+  }
+}
+
+/** How many rows are in `images` and `folders` of the PostgreSQL database. */
+async function postgresRowCounts() {
+  const client = new pg.Client({
+    connectionString: DATABASE_URL,
+    connectionTimeoutMillis: 10_000
+  });
+  await client.connect();
+  try {
+    const { rows } = await client.query(
+      `SELECT
+         (SELECT count(*) FROM images)  AS images,
+         (SELECT count(*) FROM folders) AS folders`
+    );
+    return { images: Number(rows[0].images), folders: Number(rows[0].folders) };
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Work out which engine the server used and fail if it is not the one that
+ * was asked for.
+ */
+async function verifyEngine() {
+  const sqlite = (() => {
+    try {
+      return sqliteRowCounts();
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  })();
+  const sqliteHasRows = Boolean(sqlite && !sqlite.error && sqlite.images > 0);
+
+  // PostgreSQL is only asked when it was the requested engine, so a SQLite arm
+  // never opens a connection to some other server that happens to be running.
+  let postgres = null;
+  if (DB === 'postgres') {
+    postgres = await postgresRowCounts().catch((err) => ({
+      error: err instanceof Error ? err.message : String(err)
+    }));
+  }
+  const postgresHasRows = Boolean(postgres && !postgres.error && postgres.images > 0);
+
+  let engine;
+  if (sqliteHasRows && postgresHasRows) {
+    engine = 'both';
+  } else if (sqliteHasRows) {
+    engine = 'sqlite';
+  } else if (postgresHasRows) {
+    engine = 'postgres';
+  } else {
+    engine = 'none';
+  }
+
+  return { engine, sqlite, postgres, matchesRequest: engine === DB };
+}
+
+// ---------------------------------------------------------------------------
 // timing
 // ---------------------------------------------------------------------------
 async function timeEndpoint(path) {
@@ -235,13 +340,6 @@ try {
       `(status=${progress?.lastCompletedScan?.status ?? '?'}, ` +
       `scanned=${progress?.lastCompletedScan?.scanned_files ?? '?'})`
   );
-  if (progress) {
-    console.error(
-      `[${LABEL}/${DB}] scan finished in ${scanSeconds}s ` +
-        `(status=${progress.lastCompletedScan?.status ?? '?'}, ` +
-        `scanned=${progress.lastCompletedScan?.scanned_files ?? '?'})`
-    );
-  }
 
   const folders = await listFolders();
   const library = await libraryStatus();
@@ -251,6 +349,23 @@ try {
   );
   if (folders.length !== 5) {
     console.error(`  !! expected 5 folders, got ${folders.length}`);
+  }
+
+  // The engine the server really used, checked against the engine that was
+  // asked for. A mismatch invalidates the whole arm.
+  const engineCheck = await verifyEngine();
+  console.error(
+    `[${LABEL}/${DB}] engine in use: ${engineCheck.engine} ` +
+      `(asked for ${DB})` +
+      (engineCheck.engine === 'postgres'
+        ? ` — postgres rows: ${engineCheck.postgres?.images}`
+        : ` — sqlite rows: ${engineCheck.sqlite?.images}`)
+  );
+  if (!engineCheck.matchesRequest) {
+    throw new Error(
+      `the server used the ${engineCheck.engine} engine but the arm asked for ${DB}. ` +
+        `The measurement would be labelled wrongly.`
+    );
   }
 
   const results = [];
@@ -279,6 +394,7 @@ try {
       {
         label: LABEL,
         db: DB,
+        engine: engineCheck.engine,
         app: path.basename(APP),
         derivatives: DERIVATIVES,
         folders: folders.length,

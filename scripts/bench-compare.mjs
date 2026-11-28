@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * bench-compare.mjs — run the database benchmark across both applications and
- * both database engines, and print the comparison.
+ * the engines each of them actually supports, and print the comparison.
  *
  *   node scripts/bench-compare.mjs \
  *     --hypergram /path/to/hypergram --foldergram /path/to/upstream \
@@ -10,6 +10,11 @@
  *
  * Each PostgreSQL run gets a fresh database, so every measurement starts from
  * the same empty schema.
+ *
+ * Upstream Foldergram at 890f521 is SQLite-only — it has no `pg` dependency and
+ * never reads `DB_DRIVER`. The matrix therefore contains only configurations
+ * that really exist, and the harness verifies which engine each server used
+ * and refuses to report an arm that did not get the engine it asked for.
  */
 
 import fs from 'node:fs';
@@ -57,6 +62,20 @@ async function freshDatabase(name) {
   return `postgresql://${PG_USER}@${PG_HOST}:${PG_PORT}/${name}?sslmode=disable`;
 }
 
+/**
+ * Each application is measured on the engines it actually supports.
+ *
+ * Upstream Foldergram at 890f521 is SQLite-only: it has no `pg` dependency and
+ * never reads `DB_DRIVER`. Asking it for PostgreSQL hands back SQLite under a
+ * PostgreSQL label, and the two columns then look like an engine comparison
+ * while being the same configuration measured twice. So the matrix only
+ * contains configurations that really exist.
+ */
+const MATRIX = [
+  { app: HYPERGRAM, label: 'Hypergram', engines: ['postgres', 'sqlite'] },
+  { app: FOLDERGRAM, label: 'Foldergram', engines: ['sqlite'] }
+];
+
 function runHarness(app, label, db, port, databaseUrl) {
   return new Promise((resolve, reject) => {
     const args = [
@@ -74,11 +93,13 @@ function runHarness(app, label, db, port, databaseUrl) {
 
     const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
-    let err = '';
     child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (err += d));
+    child.stderr.on('data', (d) => {
+      // Stream it as it arrives. A run that takes ten minutes and prints
+      // nothing is a run nobody can supervise.
+      process.stderr.write(d.toString());
+    });
     child.on('close', (code) => {
-      process.stderr.write(err);
       if (code !== 0) {
         reject(new Error(`${label}/${db} failed (exit ${code})`));
         return;
@@ -96,22 +117,19 @@ function runHarness(app, label, db, port, databaseUrl) {
 const RUNS = [];
 let port = 4181;
 
-const FORWARD = [[HYPERGRAM, 'Hypergram'], [FOLDERGRAM, 'Foldergram']];
-const BACKWARD = [[FOLDERGRAM, 'Foldergram'], [HYPERGRAM, 'Hypergram']];
-
 for (let repeat = 0; repeat < REPEATS; repeat += 1) {
   // Alternate the order so neither application is always measured second on a
   // warm cache.
-  const order = repeat % 2 === 0 ? FORWARD : BACKWARD;
+  const order = repeat % 2 === 0 ? MATRIX : [...MATRIX].reverse();
 
-  for (const [app, label] of order) {
-    for (const db of ['sqlite', 'postgres']) {
+  for (const entry of order) {
+    for (const db of entry.engines) {
       let url = null;
       if (db === 'postgres') {
-        url = await freshDatabase(`bench_${label.toLowerCase()}_${db}`);
+        url = await freshDatabase(`bench_${entry.label.toLowerCase()}_${db}`);
       }
-      console.error(`\n=== ${label} on ${db} (pass ${repeat + 1}/${REPEATS}) ===`);
-      const report = await runHarness(app, label, db, port, url);
+      console.error(`\n=== ${entry.label} on ${db} (pass ${repeat + 1}/${REPEATS}) ===`);
+      const report = await runHarness(entry.app, entry.label, db, port, url);
       RUNS.push(report);
       port += 1;
     }
@@ -121,24 +139,36 @@ for (let repeat = 0; repeat < REPEATS; repeat += 1) {
 // ---------------------------------------------------------------------------
 // the table
 // ---------------------------------------------------------------------------
-const CONFIGS = ['Hypergram · sqlite', 'Hypergram · postgres',
-                 'Foldergram · sqlite', 'Foldergram · postgres'];
+/** The configurations of the matrix, in the order they are reported. */
+const CONFIGS = [];
+for (const entry of MATRIX) {
+  for (const engine of entry.engines) {
+    CONFIGS.push({ label: entry.label, engine });
+  }
+}
 
 const endpointNames = RUNS[0].results.map((r) => r.name);
 const fmt = (n) => n.toFixed(2);
 
-/** The mean of every pass that measured this configuration. */
-function cell(label, db, index, field = 'median') {
-  const runs = RUNS.filter((r) => r.label === label && r.db === db);
-  const values = runs
-    .map((r) => r.results[index])
-    .filter((r) => r && r.status === 200)
-    .map((r) => r[field]);
-  if (!values.length) return 'n/a';
+/**
+ * The mean over the passes of this configuration.
+ *
+ * An endpoint that answered with anything but 200 has no timing: it is
+ * reported as the status it answered with, not silently dropped, because a
+ * dropped cell is a hole in the table that nobody notices.
+ */
+function cell(label, engine, index, field = 'median') {
+  const runs = RUNS.filter((r) => r.label === label && r.engine === engine);
+  const answers = runs.map((r) => r.results[index]).filter(Boolean);
+  const values = answers.filter((r) => r.status === 200).map((r) => r[field]);
+  if (!values.length) {
+    const status = answers.length ? answers[0].status : 'missing';
+    return `n/a (HTTP ${status})`;
+  }
   return `${fmt(values.reduce((a, b) => a + b, 0) / values.length)} ms`;
 }
 
-const header = ['Endpoint', ...CONFIGS];
+const header = ['Endpoint', ...CONFIGS.map((c) => `${c.label} · ${c.engine}`)];
 console.log('\n### Hypergram vs Foldergram — database-backed endpoints\n');
 console.log(
   `Library: ${GALLERY}. ${ITERATIONS} timed requests per endpoint per pass, ` +
@@ -148,10 +178,7 @@ console.log(`| ${header.join(' | ')} |`);
 console.log(`| ${header.map((_, i) => (i === 0 ? '---' : '---:')).join(' | ')} |`);
 
 for (let i = 0; i < endpointNames.length; i += 1) {
-  const cells = CONFIGS.map((cfg) => {
-    const [label, db] = cfg.split(' · ');
-    return cell(label, db, i);
-  });
+  const cells = CONFIGS.map((cfg) => cell(cfg.label, cfg.engine, i));
   console.log(`| ${endpointNames[i]} | ${cells.join(' | ')} |`);
 }
 
@@ -159,25 +186,44 @@ console.log('\n### p95\n');
 console.log(`| ${header.join(' | ')} |`);
 console.log(`| ${header.map((_, i) => (i === 0 ? '---' : '---:')).join(' | ')} |`);
 for (let i = 0; i < endpointNames.length; i += 1) {
-  const cells = CONFIGS.map((cfg) => {
-    const [label, db] = cfg.split(' · ');
-    return cell(label, db, i, 'p95');
-  });
+  const cells = CONFIGS.map((cfg) => cell(cfg.label, cfg.engine, i, 'p95'));
   console.log(`| ${endpointNames[i]} | ${cells.join(' | ')} |`);
 }
 
 console.log('\n### what was indexed\n');
-console.log('| Configuration | Folders | Media items | Scan |');
-console.log('| --- | ---: | ---: | ---: |');
+console.log('| Configuration | Engine in use | Folders | Media items | Scan |');
+console.log('| --- | --- | ---: | ---: | ---: |');
 for (const report of RUNS) {
   console.log(
-    `| ${report.label} · ${report.db} (pass) | ${report.library?.folders ?? '?'} | ` +
+    `| ${report.label} · ${report.engine} (pass) | ${report.engine} | ` +
+      `${report.library?.folders ?? '?'} | ` +
       `${report.library?.indexedImages ?? '?'} | ${report.scanSeconds ?? '?'} s |`
   );
 }
 
 fs.writeFileSync(
   path.join(os.tmpdir(), 'hypergram-bench-compare.json'),
-  JSON.stringify({ runs: RUNS, endpointNames }, null, 2)
+  JSON.stringify({ runs: RUNS, endpointNames, configs: CONFIGS }, null, 2)
 );
-console.log('\n');
+
+// ---------------------------------------------------------------------------
+// the run is only worth reporting if every cell was measured
+// ---------------------------------------------------------------------------
+const failures = [];
+for (const report of RUNS) {
+  for (const result of report.results) {
+    if (result.status !== 200) {
+      failures.push(
+        `${report.label} · ${report.engine}: ${result.name} answered HTTP ${result.status}`
+      );
+    }
+  }
+}
+if (failures.length) {
+  console.error('\n!! These endpoints did not answer 200 — the table has holes:\n');
+  for (const failure of failures) console.error(`   ${failure}`);
+  console.error('');
+  process.exitCode = 1;
+}
+console.log('');
+
