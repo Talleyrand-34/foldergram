@@ -44,6 +44,9 @@ const GALLERY = arg('gallery');
 const PORT = Number(arg('port', 4181));
 const ITERATIONS = Number(arg('iterations', 40));
 const WARMUP = Number(arg('warmup', 5));
+const DERIVATIVES = arg('derivatives', 'eager');
+// seconds
+const SCAN_TIMEOUT = Number(arg('scan-timeout', 1800)) * 1000;
 const KEEP = process.argv.includes('--keep');
 
 if (!APP || !LABEL || !DB || !GALLERY) {
@@ -73,7 +76,7 @@ const ENDPOINTS = [
   { name: 'GET /api/feed/moments', path: '/api/feed/moments' },
   { name: 'GET /api/feed/search', path: '/api/feed/search?q=clip&page=1&limit=24' },
   { name: 'GET /api/places', path: '/api/places' },
-  { name: 'GET /api/likes/ids', path: '/api/likes/ids' },
+  { name: 'GET /api/likes', path: '/api/likes?page=1&limit=24' },
   { name: 'GET /api/collections', path: '/api/collections' }
 ];
 
@@ -91,7 +94,7 @@ function serverEnv() {
     GALLERY_ROOT: GALLERY,
     DB_DRIVER: DB,
     IMAGE_DETAIL_SOURCE: 'preview',
-    DERIVATIVE_MODE: 'eager',
+    DERIVATIVE_MODE: DERIVATIVES,
     LOG_VERBOSE: '0',
     PUBLIC_DEMO_MODE: '0',
     CACHE_KEY_PREFIX: `bench-${LABEL}-${DB}:`,
@@ -128,23 +131,28 @@ async function waitForHealth(timeoutMs = 60_000) {
   return false;
 }
 
+/**
+ * Wait for the library scan to actually finish.
+ *
+ * The server scans the gallery root on startup. Measuring while the scan is
+ * still running measures the scan, not the database: the endpoint timings are
+ * then competing with the scan's own writes. So this waits for the scan run
+ * to be recorded as completed and for the live progress to be idle.
+ */
 async function scanLibrary() {
-  // The admin rescan endpoint returns when the scan has been queued.
-  const res = await fetch(`${BASE}/api/admin/rescan`, { method: 'POST' }).catch(() => null);
-  if (res && !res.ok) {
-    // The endpoint may need an admin session; fall back to the running server's
-    // own watcher by simply waiting.
-    console.error('  rescan request was not accepted; relying on the startup scan');
-  }
-  const deadline = Date.now() + 180_000;
+  const deadline = Date.now() + SCAN_TIMEOUT;
+  let last = null;
   while (Date.now() < deadline) {
     const progress = await fetch(`${BASE}/api/scan-progress`).then((r) => r.json()).catch(() => null);
-    if (progress && (progress.status === 'completed' || progress.status === 'completed_with_errors' || progress.status === 'idle')) {
-      return progress;
+    if (progress) {
+      last = progress;
+      const done = progress.lastCompletedScan != null && progress.isScanning === false && progress.phase === 'idle';
+      if (done) return progress;
     }
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 1000));
   }
-  return null;
+  console.error('  the scan did not finish in time; the timings may include the scan');
+  return last;
 }
 
 async function listFolders() {
@@ -153,20 +161,34 @@ async function listFolders() {
   return items.map((f) => f.slug).filter(Boolean);
 }
 
+/** The number of media items the server says it has indexed. */
+async function libraryStatus() {
+  const status = await fetch(`${BASE}/api/status`).then((r) => r.json()).catch(() => null);
+  if (!status) return null;
+  return {
+    folders: status.folders ?? null,
+    indexedImages: status.indexedImages ?? null,
+    indexedVideos: status.indexedVideos ?? null
+  };
+}
+
 // ---------------------------------------------------------------------------
 // timing
 // ---------------------------------------------------------------------------
 async function timeEndpoint(path) {
   const samples = [];
+  let status = 0;
   for (let i = 0; i < ITERATIONS + WARMUP; i += 1) {
     const t0 = process.hrtime.bigint();
     const res = await fetch(`${BASE}${path}`);
     await res.arrayBuffer();
+    status = res.status;
     const ms = Number(process.hrtime.bigint() - t0) / 1e6;
     if (i >= WARMUP) samples.push(ms);
   }
   const sorted = [...samples].sort((a, b) => a - b);
   return {
+    status,
     median: sorted[Math.floor(sorted.length / 2)],
     p95: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))],
     min: sorted[0],
@@ -205,13 +227,31 @@ try {
   }
 
   console.error(`[${LABEL}/${DB}] scanning the library...`);
+  const scanStart = Date.now();
   const progress = await scanLibrary();
+  const scanSeconds = ((Date.now() - scanStart) / 1000).toFixed(1);
+  console.error(
+    `[${LABEL}/${DB}] scan finished in ${scanSeconds}s ` +
+      `(status=${progress?.lastCompletedScan?.status ?? '?'}, ` +
+      `scanned=${progress?.lastCompletedScan?.scanned_files ?? '?'})`
+  );
   if (progress) {
-    console.error(`[${LABEL}/${DB}] scan: ${progress.status ?? 'done'}`);
+    console.error(
+      `[${LABEL}/${DB}] scan finished in ${scanSeconds}s ` +
+        `(status=${progress.lastCompletedScan?.status ?? '?'}, ` +
+        `scanned=${progress.lastCompletedScan?.scanned_files ?? '?'})`
+    );
   }
 
   const folders = await listFolders();
-  console.error(`[${LABEL}/${DB}] ${folders.length} folders indexed`);
+  const library = await libraryStatus();
+  console.error(
+    `[${LABEL}/${DB}] indexed: ${library?.folders ?? '?'} folders, ` +
+      `${library?.indexedImages ?? '?'} media items (${library?.indexedVideos ?? '?'} videos)`
+  );
+  if (folders.length !== 5) {
+    console.error(`  !! expected 5 folders, got ${folders.length}`);
+  }
 
   const results = [];
   for (const endpoint of ENDPOINTS) {
@@ -222,6 +262,12 @@ try {
     }
     const stats = await timeEndpoint(target);
     results.push({ name: endpoint.name, ...stats });
+    if (stats.status !== 200) {
+      console.error(
+        `  ${endpoint.name.padEnd(40)} HTTP ${stats.status} — skipped`
+      );
+      continue;
+    }
     console.error(
       `  ${endpoint.name.padEnd(40)} median ${stats.median.toFixed(2)} ms  p95 ${stats.p95.toFixed(2)} ms`
     );
@@ -229,7 +275,20 @@ try {
 
   // The report is emitted as JSON so the driver can build the comparison table.
   console.log(
-    JSON.stringify({ label: LABEL, db: DB, app: path.basename(APP), folders: folders.length, results }, null, 2)
+    JSON.stringify(
+      {
+        label: LABEL,
+        db: DB,
+        app: path.basename(APP),
+        derivatives: DERIVATIVES,
+        folders: folders.length,
+        library,
+        scanSeconds: Number(scanSeconds),
+        results
+      },
+      null,
+      2
+    )
   );
 } catch (err) {
   console.error(serverLog.slice(-3000));

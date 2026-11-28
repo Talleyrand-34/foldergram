@@ -40,6 +40,8 @@ const PG_USER = arg('pg-user', 'hypergram');
 const PG_BASE = arg('pg-base', 'hypergram');
 const ITERATIONS = Number(arg('iterations', 40));
 const WARMUP = Number(arg('warmup', 5));
+const DERIVATIVES = arg('derivatives', 'lazy');
+const REPEATS = Number(arg('repeats', 1));
 
 if (!HYPERGRAM || !FOLDERGRAM || !GALLERY) {
   console.error('usage: bench-compare.mjs --hypergram DIR --foldergram DIR --gallery DIR [--pg-host H --pg-port P --pg-user U --pg-base B]');
@@ -65,7 +67,8 @@ function runHarness(app, label, db, port, databaseUrl) {
       '--gallery', GALLERY,
       '--port', String(port),
       '--iterations', String(ITERATIONS),
-      '--warmup', String(WARMUP)
+      '--warmup', String(WARMUP),
+      '--derivatives', DERIVATIVES
     ];
     if (databaseUrl) args.push('--database-url', databaseUrl);
 
@@ -93,42 +96,62 @@ function runHarness(app, label, db, port, databaseUrl) {
 const RUNS = [];
 let port = 4181;
 
-const APPS = process.argv.includes('--reverse')
-  ? [[FOLDERGRAM, 'Foldergram'], [HYPERGRAM, 'Hypergram']]
-  : [[HYPERGRAM, 'Hypergram'], [FOLDERGRAM, 'Foldergram']];
+const FORWARD = [[HYPERGRAM, 'Hypergram'], [FOLDERGRAM, 'Foldergram']];
+const BACKWARD = [[FOLDERGRAM, 'Foldergram'], [HYPERGRAM, 'Hypergram']];
 
-for (const [app, label] of APPS) {
-  for (const db of ['sqlite', 'postgres']) {
-    let url = null;
-    if (db === 'postgres') {
-      url = await freshDatabase(`bench_${label.toLowerCase()}_${db}`);
+for (let repeat = 0; repeat < REPEATS; repeat += 1) {
+  // Alternate the order so neither application is always measured second on a
+  // warm cache.
+  const order = repeat % 2 === 0 ? FORWARD : BACKWARD;
+
+  for (const [app, label] of order) {
+    for (const db of ['sqlite', 'postgres']) {
+      let url = null;
+      if (db === 'postgres') {
+        url = await freshDatabase(`bench_${label.toLowerCase()}_${db}`);
+      }
+      console.error(`\n=== ${label} on ${db} (pass ${repeat + 1}/${REPEATS}) ===`);
+      const report = await runHarness(app, label, db, port, url);
+      RUNS.push(report);
+      port += 1;
     }
-    console.error(`\n=== ${label} on ${db} ===`);
-    const report = await runHarness(app, label, db, port, url);
-    RUNS.push(report);
-    port += 1;
   }
 }
 
 // ---------------------------------------------------------------------------
 // the table
 // ---------------------------------------------------------------------------
+const CONFIGS = ['Hypergram · sqlite', 'Hypergram · postgres',
+                 'Foldergram · sqlite', 'Foldergram · postgres'];
+
 const endpointNames = RUNS[0].results.map((r) => r.name);
 const fmt = (n) => n.toFixed(2);
 
-const header = ['Endpoint'];
-for (const report of RUNS) header.push(`${report.label} · ${report.db}`);
+/** The mean of every pass that measured this configuration. */
+function cell(label, db, index, field = 'median') {
+  const runs = RUNS.filter((r) => r.label === label && r.db === db);
+  const values = runs
+    .map((r) => r.results[index])
+    .filter((r) => r && r.status === 200)
+    .map((r) => r[field]);
+  if (!values.length) return 'n/a';
+  return `${fmt(values.reduce((a, b) => a + b, 0) / values.length)} ms`;
+}
 
+const header = ['Endpoint', ...CONFIGS];
 console.log('\n### Hypergram vs Foldergram — database-backed endpoints\n');
 console.log(
-  `100 videos across 5 creator folders, scanned into the library. ` +
-  `${ITERATIONS} timed requests per endpoint; median in milliseconds.\n`
+  `Library: ${GALLERY}. ${ITERATIONS} timed requests per endpoint per pass, ` +
+  `${REPEATS} pass(es), mean reported. Derivatives: ${DERIVATIVES}.\n`
 );
 console.log(`| ${header.join(' | ')} |`);
 console.log(`| ${header.map((_, i) => (i === 0 ? '---' : '---:')).join(' | ')} |`);
 
 for (let i = 0; i < endpointNames.length; i += 1) {
-  const cells = RUNS.map((r) => `${fmt(r.results[i].median)} ms`);
+  const cells = CONFIGS.map((cfg) => {
+    const [label, db] = cfg.split(' · ');
+    return cell(label, db, i);
+  });
   console.log(`| ${endpointNames[i]} | ${cells.join(' | ')} |`);
 }
 
@@ -136,8 +159,21 @@ console.log('\n### p95\n');
 console.log(`| ${header.join(' | ')} |`);
 console.log(`| ${header.map((_, i) => (i === 0 ? '---' : '---:')).join(' | ')} |`);
 for (let i = 0; i < endpointNames.length; i += 1) {
-  const cells = RUNS.map((r) => `${fmt(r.results[i].p95)} ms`);
+  const cells = CONFIGS.map((cfg) => {
+    const [label, db] = cfg.split(' · ');
+    return cell(label, db, i, 'p95');
+  });
   console.log(`| ${endpointNames[i]} | ${cells.join(' | ')} |`);
+}
+
+console.log('\n### what was indexed\n');
+console.log('| Configuration | Folders | Media items | Scan |');
+console.log('| --- | ---: | ---: | ---: |');
+for (const report of RUNS) {
+  console.log(
+    `| ${report.label} · ${report.db} (pass) | ${report.library?.folders ?? '?'} | ` +
+      `${report.library?.indexedImages ?? '?'} | ${report.scanSeconds ?? '?'} s |`
+  );
 }
 
 fs.writeFileSync(
