@@ -127,6 +127,31 @@ describe('the backlog of the library', () => {
       await harness.close();
     }
   });
+
+  it('counts a failure that waits for its backoff as retryable', async () => {
+    const harness = await createHarness();
+    try {
+      const { databaseManager } = await import('../src/db/database.js');
+      const driver = await databaseManager.getConnection();
+      const storage: StorageModule = await import('../../plugins/ai-analysis/src/storage.js');
+
+      await insertVideo(driver, 'b/waiting.mp4', { aiStatus: 'failed' });
+      await driver.execute(
+        `UPDATE images SET ai_attempts = 1, ai_next_attempt_at = ? WHERE relative_path = ?`,
+        ['2026-12-01T00:00:00.000Z', 'b/waiting.mp4']
+      );
+
+      const backlog = await storage.getAnalysisBacklog({ maxAttempts: 3 });
+
+      // It has not run out of attempts: it is waiting for its turn, which is
+      // a different thing from being parked.
+      expect(backlog.failed).toBe(1);
+      expect(backlog.retryableFailed).toBe(1);
+      expect(backlog.parkedFailed).toBe(0);
+    } finally {
+      await harness.close();
+    }
+  });
 });
 
 describe('the sweep puts the backlog in the queue', () => {

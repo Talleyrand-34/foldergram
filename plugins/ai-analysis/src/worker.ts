@@ -157,6 +157,15 @@ let indexedHook: ((asset: IndexedVideoAsset) => void) | null = null;
 /** When the library was last reconciled with the queue. */
 let lastReconcileAt = 0;
 
+/**
+ * True while a sweep is running.
+ *
+ * Two sweeps at once would pick the same videos and block each other on the
+ * rows they both want — the boot sweep and the timer's first sweep used to
+ * overlap exactly that way.
+ */
+let reconciling = false;
+
 /** What the last sweep did. */
 let lastReconcile: ReconcileOutcome | null = null;
 
@@ -550,6 +559,10 @@ export function startBackgroundWorker(ctx: PluginContext): void {
 async function runBootReconcile(): Promise<void> {
   try {
     const config = await readAiConfig();
+    // The clock starts here, so the timer's first sweep does not come right
+    // after the boot one.
+    lastReconcileAt = Date.now();
+
     if (config.queue.mode !== "backfill") {
       await runReconcile("boot");
       return;
@@ -608,11 +621,16 @@ export async function applyQueuePolicy(): Promise<void> {
  * were indexed while nothing was listening and puts them in the queue.
  */
 async function runReconcile(why: string): Promise<void> {
+  if (reconciling) {
+    // A sweep is already running. It is doing the same work, so this one
+    // has nothing to add.
+    return;
+  }
+  reconciling = true;
   try {
     const config = await readAiConfig();
     const outcome = await reconcileOnce(config.queue);
     lastReconcile = outcome;
-    lastReconcileAt = Date.now();
 
     if (outcome.queued > 0) {
       recordAiReconciled(outcome.queued);
@@ -639,6 +657,8 @@ async function runReconcile(why: string): Promise<void> {
     }
   } catch (e) {
     log(`the reconcile failed: ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    reconciling = false;
   }
 }
 
@@ -653,6 +673,9 @@ async function maybeReconcile(): Promise<void> {
     const config = await readAiConfig();
     const intervalMs = Math.max(1, config.queue.reconcileIntervalMinutes) * 60_000;
     if (Date.now() - lastReconcileAt < intervalMs) return;
+    // The clock starts when the sweep starts, so a slow sweep does not make
+    // the next one come immediately after it.
+    lastReconcileAt = Date.now();
     await runReconcile("timer");
   } catch (e) {
     log(`the reconcile could not be scheduled: ${e instanceof Error ? e.message : String(e)}`);

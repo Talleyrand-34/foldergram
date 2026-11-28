@@ -138,7 +138,6 @@ export async function reconcileOnce(
   try {
     const backlog = await getAnalysisBacklog({
       maxAttempts: policy.maxAttempts,
-      now,
     });
     const plan = planReconcile(policy, backlog);
 

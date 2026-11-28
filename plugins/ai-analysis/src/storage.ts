@@ -1032,13 +1032,11 @@ export interface AnalysisBacklog {
  * free — the caller that asks on every poll uses the cached version below.
  */
 export async function getAnalysisBacklog(
-  options: { maxAttempts?: number; now?: Date } = {},
+  options: { maxAttempts?: number } = {},
 ): Promise<AnalysisBacklog> {
   const maxAttempts = Number.isFinite(options.maxAttempts)
     ? Math.max(0, Math.floor(options.maxAttempts as number))
     : 0;
-  const now = options.now ?? new Date();
-  const nowIso = now.toISOString();
 
   const rows = (await all(
     `SELECT ai_status, COUNT(*) as n FROM images
@@ -1055,20 +1053,22 @@ export async function getAnalysisBacklog(
   }
 
   // The failed videos are split by whether they will be tried again: the
-  // ones whose backoff has elapsed and that still have attempts left, and
-  // the ones that are parked.
+  // ones that still have attempts left, and the ones that ran out of them
+  // and wait for a human.
+  //
+  // Whether a retry is *due* is a different question — the backoff says
+  // when — so it does not belong here: a video that waits for its backoff is
+  // still a video that will be analysed.
   const failedRows = (await all(
-    `SELECT ai_attempts, ai_next_attempt_at FROM images
+    `SELECT ai_attempts FROM images
      WHERE media_type = 'video' AND is_deleted = 0 AND ai_status = 'failed'`,
-  )) as Array<{ ai_attempts: number | null; ai_next_attempt_at: string | null }>;
+  )) as Array<{ ai_attempts: number | null }>;
 
   let retryableFailed = 0;
   let parkedFailed = 0;
   for (const row of failedRows) {
     const attempts = Number(row.ai_attempts ?? 0);
-    const nextAt = row.ai_next_attempt_at;
-    const due = nextAt === null || nextAt <= nowIso;
-    if (attempts < maxAttempts && due) {
+    if (attempts < maxAttempts) {
       retryableFailed += 1;
     } else {
       parkedFailed += 1;
