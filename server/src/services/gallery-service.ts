@@ -1230,6 +1230,12 @@ export const galleryService = {
       return { mode, items: [], page, limit, total: 0, hasMore: false };
     }
 
+    const offset = (page - 1) * limit;
+    // Only the entries this page shows are needed. The queue is built greedily,
+    // so the first entries of a short queue are the ones a long queue would
+    // have started with — and building all two thousand of them costs more
+    // than the query that fetched them.
+    const needed = offset + limit + 1;
     const orderedCandidates =
       mode === 'recent'
         ? candidates
@@ -1238,11 +1244,13 @@ export const galleryService = {
               ? Number(seed)
               : Number(new Date().toISOString().slice(0, 10).replaceAll('-', ''));
 
-            return mode === 'random' ? shuffleReelCandidates(candidates, sessionSeed) : buildReelQueue(candidates, sessionSeed, signals);
+            return mode === 'random' ? shuffleReelCandidates(candidates, sessionSeed) : buildReelQueue(candidates, sessionSeed, signals, needed);
           })();
-    const offset = (page - 1) * limit;
     const derivativeVersion = await getDerivativeAssetVersion();
-    const { items: rawPage, hasMore } = paginate(orderedCandidates.slice(offset, offset + limit + 1), limit);
+    const rawPage = orderedCandidates.slice(offset, offset + limit);
+    // The queue may be shorter than the candidate list, so "is there another
+    // page" is a question about the candidates, not about what was queued.
+    const hasMore = candidates.length > offset + limit;
 
     return {
       mode,

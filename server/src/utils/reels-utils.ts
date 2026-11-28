@@ -206,17 +206,29 @@ export function shuffleReelCandidates(
   });
 }
 
+/**
+ * Order the candidates into a feed that does not show two videos from the same
+ * folder back to back.
+ *
+ * `maxItems` stops the queue early. The selection is greedy — the next entry
+ * is chosen from the candidates that are left — so the first entries of a
+ * short queue are the same entries the full queue would have started with.
+ * Building only what the page needs is what keeps this affordable: the
+ * selection is quadratic in the number of candidates, and a request for one
+ * page of six videos does not need the two thousand videos behind it.
+ */
 export function buildReelQueue(
   candidates: ReelRecommendationCandidate[],
   seed: number,
-  signals: ReelAffinitySignals = {}
+  signals: ReelAffinitySignals = {},
+  maxItems = Number.POSITIVE_INFINITY
 ): ReelRecommendationCandidate[] {
   const rankedCandidates = rankReelCandidates(candidates, seed, signals);
   const remaining = [...rankedCandidates];
   const queue: ReelRecommendationCandidate[] = [];
   const folderCounts = new Map<string, number>();
 
-  while (remaining.length > 0) {
+  while (remaining.length > 0 && queue.length < maxItems) {
     const previousFolderSlug = queue.at(-1)?.folderSlug ?? null;
     const secondaryPreviousFolderSlug = queue.at(-2)?.folderSlug ?? null;
     let bestIndex = 0;
